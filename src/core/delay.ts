@@ -1,118 +1,100 @@
-import { DelayOptions, DelayError, DelayErrorCode, ProgressCallback } from '../types/index.js';
+import { DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { validateDelay } from '../utils/validation.js';
 import { getHighResolutionTime } from '../utils/time.js';
+import {
+  MAX_TIMEOUT_MS,
+  TimerHandle,
+  TimerId,
+  createCancelledError,
+  setLongTimeout,
+  unrefTimer,
+} from '../utils/timer.js';
 
 export function createBasicDelay(ms: number, options: DelayOptions = {}): Promise<void> {
-  validateDelay(ms);
+  const { signal, onProgress, progressInterval = 100, unref = false } = options;
+
+  try {
+    validateDelay(ms);
+    if (
+      onProgress !== undefined &&
+      (typeof progressInterval !== 'number' || !Number.isFinite(progressInterval) || progressInterval <= 0)
+    ) {
+      throw new DelayError(
+        `progressInterval must be a positive finite number, got ${String(progressInterval)}`,
+        DelayErrorCode.INVALID_OPTIONS,
+        { progressInterval }
+      );
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
 
   return new Promise<void>((resolve, reject) => {
-    const { signal, onProgress, progressInterval = 100 } = options;
-
     // Check if already aborted
     if (signal?.aborted) {
-      reject(new DelayError('Delay was aborted', DelayErrorCode.CANCELLED));
-      return;
-    }
-
-    // Handle immediate resolve for zero delay (but still check for cancellation)
-    if (ms === 0) {
-      // Use setTimeout to allow for cancellation even on zero delay
-      const timeoutId = setTimeout(() => {
-        if (!signal?.aborted) {
-          resolve();
-        }
-      }, 0);
-      
-      signal?.addEventListener('abort', () => {
-        clearTimeout(timeoutId);
-        reject(new DelayError('Delay was cancelled', DelayErrorCode.CANCELLED));
-      });
-      
+      reject(createCancelledError(signal));
       return;
     }
 
     const startTime = getHighResolutionTime();
-    let timeoutId: NodeJS.Timeout | number;
-    let progressIntervalId: NodeJS.Timeout | number | undefined;
-    let isResolved = false;
+    let timer: TimerHandle | undefined;
+    let progressIntervalId: TimerId | undefined;
+    let isSettled = false;
 
-    const cleanup = (): void => {
-      clearTimeout(timeoutId);
-
+    const settle = (error?: { value: unknown }): void => {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      timer?.clear();
       if (progressIntervalId !== undefined) {
         clearInterval(progressIntervalId);
+        progressIntervalId = undefined;
       }
-    };
+      signal?.removeEventListener('abort', handleAbort);
 
-    const handleAbort = (): void => {
-      if (!isResolved) {
-        isResolved = true;
-        cleanup();
-        reject(new DelayError('Delay was cancelled', DelayErrorCode.CANCELLED));
-      }
-    };
-
-    const handleResolve = (): void => {
-      if (!isResolved) {
-        isResolved = true;
-        cleanup();
-        signal?.removeEventListener('abort', handleAbort);
+      if (error) {
+        reject(error.value);
+      } else {
         resolve();
       }
     };
 
-    // Set up abort handling
-    signal?.addEventListener('abort', handleAbort);
+    function handleAbort(): void {
+      settle({ value: createCancelledError(signal) });
+    }
+
+    signal?.addEventListener('abort', handleAbort, { once: true });
 
     // Set up progress tracking
     if (onProgress && ms > progressInterval) {
       const updateProgress = (): void => {
-        if (!isResolved) {
-          const elapsed = getHighResolutionTime() - startTime;
-          const clampedElapsed = Math.min(elapsed, ms);
-          onProgress(clampedElapsed, ms);
-
-          if (elapsed >= ms && progressIntervalId !== undefined) {
-            clearInterval(progressIntervalId);
-          }
+        if (isSettled) {
+          return;
+        }
+        const elapsed = getHighResolutionTime() - startTime;
+        try {
+          onProgress(Math.min(elapsed, ms), ms);
+        } catch (error) {
+          // A throwing progress callback fails the delay instead of escaping
+          // from a timer callback (uncaught exception) or leaking the interval.
+          settle({ value: error });
         }
       };
 
-      progressIntervalId = setInterval(updateProgress, progressInterval);
-      
+      progressIntervalId = setInterval(updateProgress, Math.min(progressInterval, MAX_TIMEOUT_MS));
+      if (unref) {
+        unrefTimer(progressIntervalId);
+      }
+
       // Call immediately for initial progress
       updateProgress();
+      if (isSettled) {
+        return;
+      }
     }
 
-    // Set the main timeout
-    timeoutId = setTimeout(handleResolve, ms);
+    // Set the main timeout (chained for delays above the 32-bit setTimeout limit)
+    timer = setLongTimeout(() => settle(), ms, unref);
   });
-}
-
-export function createProgressiveDelay(
-  ms: number,
-  onProgress: ProgressCallback,
-  progressInterval = 100
-): Promise<void> {
-  return createBasicDelay(ms, { onProgress, progressInterval });
-}
-
-export function msDelay(milliseconds: number, options?: DelayOptions): Promise<void> {
-  return createBasicDelay(milliseconds, options);
-}
-
-export function secondsDelay(seconds: number, options?: DelayOptions): Promise<void> {
-  return createBasicDelay(seconds * 1000, options);
-}
-
-export function minutesDelay(minutes: number, options?: DelayOptions): Promise<void> {
-  return createBasicDelay(minutes * 60 * 1000, options);
-}
-
-export function hoursDelay(hours: number, options?: DelayOptions): Promise<void> {
-  return createBasicDelay(hours * 60 * 60 * 1000, options);
-}
-
-export function daysDelay(days: number, options?: DelayOptions): Promise<void> {
-  return createBasicDelay(days * 24 * 60 * 60 * 1000, options);
 }

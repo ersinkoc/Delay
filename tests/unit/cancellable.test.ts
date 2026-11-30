@@ -41,7 +41,7 @@ describe('Cancellable Delays', () => {
       expect(delay.isCancelled()).toBe(true);
     });
 
-    it('should be cancellable even after resolution', async () => {
+    it('should treat cancel() after resolution as a no-op', async () => {
       const delay = createCancellableDelay(100);
       
       jest.advanceTimersByTime(100);
@@ -49,7 +49,8 @@ describe('Cancellable Delays', () => {
       
       expect(delay.isCancelled()).toBe(false);
       delay.cancel();
-      expect(delay.isCancelled()).toBe(true);
+      // The delay already completed, so it was never cancelled.
+      expect(delay.isCancelled()).toBe(false);
     });
 
     it('should respect external AbortSignal', async () => {

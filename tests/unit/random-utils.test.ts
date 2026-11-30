@@ -1,3 +1,4 @@
+import { getError } from '../helpers/get-error';
 import { 
   addJitter, 
   randomBetween, 
@@ -48,14 +49,11 @@ describe('Random Utilities', () => {
       expect(() => addJitter(1000, 2)).toThrow(DelayError);
     });
 
-    it('should throw error with correct error code', () => {
-      try {
-        addJitter(1000, -0.1);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).details).toEqual({ jitter: -0.1 });
-      }
+    it('should throw error with correct error code', async () => {
+      const error = await getError(() => addJitter(1000, -0.1));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).details).toEqual({ jitter: -0.1 });
     });
 
     it('should handle edge case values', () => {
@@ -105,18 +103,16 @@ describe('Random Utilities', () => {
       expect(() => randomBetween(-200, -100)).toThrow(DelayError);
     });
 
-    it('should throw error with correct details', () => {
-      try {
-        randomBetween(200, 100);
-      } catch (error) {
+    it('should throw error with correct details', async () => {
+      {
+        const error = await getError(() => randomBetween(200, 100));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
         expect((error as DelayError).details).toEqual({ min: 200, max: 100 });
       }
 
-      try {
-        randomBetween(-100, 100);
-      } catch (error) {
+      {
+        const error = await getError(() => randomBetween(-100, 100));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.NEGATIVE_DELAY);
         expect((error as DelayError).details).toEqual({ min: -100, max: 100 });
@@ -180,14 +176,11 @@ describe('Random Utilities', () => {
       expect(() => calculateBackoffDelay(100, 1, 'quadratic' as any)).toThrow(DelayError);
     });
 
-    it('should throw error with correct details for unknown strategy', () => {
-      try {
-        calculateBackoffDelay(100, 1, 'unknown' as any);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).details).toEqual({ strategy: 'unknown' });
-      }
+    it('should throw error with correct details for unknown strategy', async () => {
+      const error = await getError(() => calculateBackoffDelay(100, 1, 'unknown' as any));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).details).toEqual({ strategy: 'unknown' });
     });
 
     it('should handle infinite maxDelay', () => {

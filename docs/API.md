@@ -1,11 +1,13 @@
 # @oxog/delay API Reference
 
-Complete API documentation for the @oxog/delay library.
+Complete API documentation for the @oxog/delay library. Every signature below
+matches the published type declarations.
 
 ## Table of Contents
 
 - [Installation](#installation)
 - [Quick Start](#quick-start)
+- [General Behaviour](#general-behaviour)
 - [Core API](#core-api)
 - [Time Units](#time-units)
 - [Human-Friendly Syntax](#human-friendly-syntax)
@@ -13,7 +15,6 @@ Complete API documentation for the @oxog/delay library.
 - [Conditional Delays](#conditional-delays)
 - [Retry Mechanism](#retry-mechanism)
 - [Repeating Delays](#repeating-delays)
-- [Progress Tracking](#progress-tracking)
 - [Randomization](#randomization)
 - [High-Precision Timing](#high-precision-timing)
 - [Promise Utilities](#promise-utilities)
@@ -30,25 +31,43 @@ Complete API documentation for the @oxog/delay library.
 npm install @oxog/delay
 ```
 
+Requires Node.js 18+ (or any modern browser). Ships ESM and CommonJS builds
+with separate type declarations for each.
+
+```typescript
+import delay from '@oxog/delay';            // ESM
+const { delay } = require('@oxog/delay');   // CommonJS (also available as `.default`)
+```
+
 ## Quick Start
 
 ```typescript
 import delay from '@oxog/delay';
 
-// Basic delay
-await delay(1000); // Wait 1 second
+await delay(1000);            // Wait 1 second
+await delay.seconds(2);       // Wait 2 seconds
+await delay.for('1m 30s');    // Wait 1 minute 30 seconds
 
-// Time units
-await delay.seconds(2); // Wait 2 seconds
-
-// Human-friendly syntax
-await delay.for('1m 30s'); // Wait 1 minute 30 seconds
-
-// Cancellable delay
 const cancellable = delay.cancellable(5000);
 setTimeout(() => cancellable.cancel(), 2000);
-await cancellable; // Will be cancelled after 2 seconds
+await cancellable.catch(() => console.log('cancelled'));
 ```
+
+## General Behaviour
+
+- **Invalid input rejects.** Every function that returns a promise reports
+  invalid arguments (negative/NaN/Infinity durations, bad time strings, …) by
+  returning a rejected promise with a `DelayError`; it never throws
+  synchronously.
+- **Long delays are supported.** `setTimeout` only accepts up to 2^31-1 ms
+  (~24.8 days) and fires after ~1 ms for anything larger. All timers in this
+  library chain shorter timeouts, so `delay.days(30)` really waits 30 days.
+- **Cancellation is consistent.** Aborting a delay (via `AbortSignal` or
+  `cancel()`) clears its timers and rejects with
+  `DelayError { code: 'DELAY_CANCELLED', message: 'Delay was cancelled' }`; the
+  signal's `reason`, if any, is in `error.details.reason`.
+- **`unref`** (Node.js only): pass `{ unref: true }` so a pending timer does not
+  keep the process alive.
 
 ## Core API
 
@@ -56,24 +75,16 @@ await cancellable; // Will be cancelled after 2 seconds
 
 Creates a basic delay for the specified number of milliseconds.
 
-**Parameters:**
-- `ms` - Delay duration in milliseconds
-- `options` - Optional configuration object
-
-**Options:**
 ```typescript
 interface DelayOptions {
   signal?: AbortSignal;           // Cancellation signal
   onProgress?: ProgressCallback;  // Progress tracking
-  progressInterval?: number;      // Progress update interval (default: 100ms)
+  progressInterval?: number;      // Progress update interval, > 0 (default: 100ms)
+  unref?: boolean;                // Node.js: don't keep the process alive (default: false)
 }
 ```
 
-**Example:**
 ```typescript
-// Basic delay
-await delay(1000);
-
 // With progress tracking
 await delay(5000, {
   onProgress: (elapsed, total) => {
@@ -93,93 +104,71 @@ try {
 }
 ```
 
+If `onProgress` throws, the delay rejects with that error and its timers are
+cleared.
+
 ## Time Units
 
-### `delay.ms(milliseconds: number, options?: DelayOptions): Promise<void>`
-
-Equivalent to the main delay function. Provided for clarity.
-
 ```typescript
-await delay.ms(500); // Wait 500ms
+delay.ms(milliseconds: number, options?: DelayOptions): Promise<void>
+delay.seconds(seconds: number, options?: DelayOptions): Promise<void>
+delay.minutes(minutes: number, options?: DelayOptions): Promise<void>
+delay.hours(hours: number, options?: DelayOptions): Promise<void>
+delay.days(days: number, options?: DelayOptions): Promise<void>
 ```
-
-### `delay.seconds(seconds: number, options?: DelayOptions): Promise<void>`
-
-Delay for the specified number of seconds.
 
 ```typescript
 await delay.seconds(2.5); // Wait 2.5 seconds
-```
-
-### `delay.minutes(minutes: number, options?: DelayOptions): Promise<void>`
-
-Delay for the specified number of minutes.
-
-```typescript
-await delay.minutes(1.5); // Wait 1.5 minutes
-```
-
-### `delay.hours(hours: number, options?: DelayOptions): Promise<void>`
-
-Delay for the specified number of hours.
-
-```typescript
-await delay.hours(0.5); // Wait 30 minutes
-```
-
-### `delay.days(days: number, options?: DelayOptions): Promise<void>`
-
-Delay for the specified number of days.
-
-```typescript
-await delay.days(1); // Wait 24 hours
+await delay.hours(0.5);   // Wait 30 minutes
 ```
 
 ## Human-Friendly Syntax
 
 ### `delay.for(timeString: string, options?: DelayOptions): Promise<void>`
 
-Parse and delay for human-readable time strings.
+A time string is one or more `<number><unit>` pairs, optionally separated by
+spaces or commas. A bare number means milliseconds.
 
-**Supported formats:**
-- `'500ms'`, `'2s'`, `'5m'`, `'2h'`, `'1d'`
-- `'1h 30m'`, `'2m 30s'`, `'1d 2h 30m 45s'`
-- `'500 milliseconds'`, `'2 seconds'`, `'5 minutes'`
-
-```typescript
-await delay.for('2s');           // 2 seconds
-await delay.for('1m 30s');       // 1 minute 30 seconds
-await delay.for('2 hours');      // 2 hours
-await delay.for('1d 2h 30m');    // 1 day, 2 hours, 30 minutes
-```
-
-### `delay.until(date: Date | string, options?: DelayOptions): Promise<void>`
-
-Wait until a specific date or time.
+| Unit         | Accepted spellings                       |
+| ------------ | ---------------------------------------- |
+| milliseconds | `ms`, `millisecond`, `milliseconds`      |
+| seconds      | `s`, `sec`, `second`, `seconds`          |
+| minutes      | `m`, `min`, `minute`, `minutes`          |
+| hours        | `h`, `hr`, `hour`, `hours`               |
+| days         | `d`, `day`, `days`                       |
 
 ```typescript
-// Wait until specific date
-await delay.until(new Date('2024-12-31T23:59:59'));
-
-// Wait until time today
-await delay.until('14:30');     // Wait until 2:30 PM today
-await delay.until('23:45:30');  // Wait until 11:45:30 PM today
+await delay.for('2s');            // 2 seconds
+await delay.for('1h 30m');        // 1 hour 30 minutes
+await delay.for('1h30m');         // same
+await delay.for('2 hours');       // 2 hours
+await delay.for('1d, 2h, 30m');   // 1 day, 2 hours, 30 minutes
 ```
+
+Anything else in the string (signs, stray words, `1.2.3s`) is rejected with
+`INVALID_TIME_STRING` rather than silently ignored. `parseTimeString()` is
+exported if you only need the number.
+
+### `delay.until(target: Date | string | (() => boolean), options?: DelayOptions): Promise<void>`
+
+```typescript
+await delay.until(new Date('2030-12-31T23:59:59'));
+await delay.until('14:30');     // Next 14:30 (today or tomorrow)
+await delay.until('9:00 AM');   // Next 9:00 AM
+await delay.until(() => ready); // Poll every 50ms until the predicate is true
+```
+
+A date in the past resolves immediately (with a console warning). An invalid
+`Date` rejects with `INVALID_TIME`.
 
 ## Cancellable Delays
 
-### `delay.cancellable(ms: number, options?: DelayOptions): CancellablePromise<void>`
+### `delay.cancellable<T = void>(ms: number, options?: DelayOptions): CancellableDelay<T>`
 
-Creates a delay that can be cancelled.
-
-**Methods:**
-- `cancel()` - Cancel the delay
-- `isCancelled()` - Check if cancelled
+Returns a promise with `cancel()` and `isCancelled()`.
 
 ```typescript
 const cancellable = delay.cancellable(5000);
-
-// Cancel after 2 seconds
 setTimeout(() => cancellable.cancel(), 2000);
 
 try {
@@ -192,445 +181,257 @@ try {
 }
 ```
 
+- `cancel()` after the delay has completed is a no-op (`isCancelled()` stays `false`).
+- A cancelled delay that nobody awaits does not cause an unhandled rejection.
+- An `options.signal` aborting also cancels it.
+
 ## Conditional Delays
 
-### `delay.while(predicate: () => boolean | Promise<boolean>, options?: ConditionalOptions): Promise<void>`
+### `delay.while(predicate: () => boolean, options?: DelayOptions): Promise<void>`
 
-Wait while a condition is true.
-
-```typescript
-let loading = true;
-
-// Wait while loading
-await delay.while(() => loading, {
-  checkInterval: 100,  // Check every 100ms
-  timeout: 5000       // Timeout after 5 seconds
-});
-```
-
-### `delay.until(predicate: () => boolean | Promise<boolean>, options?: ConditionalOptions): Promise<void>`
-
-Wait until a condition becomes true.
+Wait while a condition is true (polled every 50ms).
 
 ```typescript
-let dataLoaded = false;
-
-// Wait until data is loaded
-await delay.until(() => dataLoaded, {
-  checkInterval: 50,   // Check every 50ms
-  timeout: 10000      // Timeout after 10 seconds
-});
+await delay.while(() => isLoading);
 ```
+
+`delay.until(() => condition)` waits until a condition becomes true. Both accept
+`signal` and `unref`. A predicate that throws rejects the promise.
 
 ## Retry Mechanism
 
-### `delay.retry<T>(fn: () => T | Promise<T>, options?: RetryOptions): Promise<T>`
+### `delay.retry<T>(fn: () => T | Promise<T>, options: RetryOptions): Promise<T>`
 
-Retry a function with configurable backoff strategies.
-
-**Options:**
 ```typescript
 interface RetryOptions {
-  attempts: number;                    // Maximum attempts
-  delay: number;                       // Base delay between attempts
-  backoff?: 'linear' | 'exponential'; // Backoff strategy
-  backoffFactor?: number;              // Backoff multiplier
-  maxDelay?: number;                   // Maximum delay cap
+  attempts: number;                                // Positive integer (or Infinity)
+  delay: number | ((attempt: number) => number);   // Base delay in ms, or a function
+  backoff?: 'linear' | 'exponential';              // Default 'linear'
+  backoffFactor?: number;                          // Exponential factor, > 0 (default 2)
+  maxDelay?: number;                               // Cap for computed delays, >= 0
   onRetry?: (error: Error, attempt: number) => void;
+  retryIf?: (error: Error) => boolean;             // Return false to stop retrying
 }
 ```
 
-```typescript
-// Basic retry
-const result = await delay.retry(async () => {
-  const response = await fetch('/api/data');
-  if (!response.ok) throw new Error('Request failed');
-  return response.json();
-}, {
-  attempts: 3,
-  delay: 1000
-});
+`fn` is called at most `attempts` times. Waits between attempts are
+`delay * attempt` (linear) or `delay * backoffFactor^(attempt - 1)`
+(exponential), capped at `maxDelay`. When all attempts fail the promise rejects
+with `RETRY_EXHAUSTED` and the last error in `details.originalError`; an error
+for which `retryIf` returns `false` is rethrown as-is.
 
-// Exponential backoff
-await delay.retry(riskyOperation, {
+```typescript
+const result = await delay.retry(fetchData, {
   attempts: 5,
   delay: 1000,
   backoff: 'exponential',
-  backoffFactor: 2,
-  maxDelay: 10000,
-  onRetry: (error, attempt) => {
-    console.log(`Attempt ${attempt} failed: ${error.message}`);
-  }
+  maxDelay: 30000,
+  retryIf: (error) => error.message !== 'Not found',
 });
 ```
 
 ## Repeating Delays
 
-### `delay.repeat(fn: Function, interval: number): RepeatController`
+### `delay.repeat<T>(fn: () => T | Promise<T>, interval: number, options?: RepeatOptions): RepeatController`
 
-Execute a function repeatedly at intervals.
-
-**Controller methods:**
-- `pause()` - Pause execution
-- `resume()` - Resume execution
-- `stop()` - Stop completely
-- `isPaused()` - Check if paused
-- `isStopped()` - Check if stopped
+Runs `fn` immediately, then again `interval` ms after each run completes.
 
 ```typescript
-const controller = delay.repeat(() => {
-  console.log('Heartbeat');
-}, 1000);
+interface RepeatOptions {
+  onError?: (error: Error) => void;  // Default: console.error
+  stopOnError?: boolean;             // Default false
+  unref?: boolean;                   // Node.js: don't keep the process alive
+}
 
-// Pause after 5 seconds
-setTimeout(() => controller.pause(), 5000);
-
-// Resume after 10 seconds
-setTimeout(() => controller.resume(), 10000);
-
-// Stop after 20 seconds
-setTimeout(() => controller.stop(), 20000);
-```
-
-### `delay.interval(fn: Function, interval: number): RepeatController`
-
-Execute a function at regular intervals (no immediate execution).
-
-```typescript
-const controller = delay.interval(() => {
-  console.log('Every 2 seconds');
-}, 2000);
-```
-
-## Progress Tracking
-
-Track delay progress with callbacks.
-
-```typescript
-await delay(10000, {
-  onProgress: (elapsed, total) => {
-    const percentage = Math.round((elapsed / total) * 100);
-    console.log(`Progress: ${percentage}%`);
-  },
-  progressInterval: 100 // Update every 100ms
-});
+const controller = delay.repeat(() => poll(), 1000);
+controller.pause();
+controller.resume();
+controller.stop();
 ```
 
 ## Randomization
 
-### `delay.random(min: number, max: number, options?: DelayOptions): Promise<void>`
+### `delay.random(ms: number, options?: { jitter?: number }): Promise<void>`
 
-Random delay between min and max milliseconds.
+Waits `ms ± ms * jitter` (jitter between 0 and 1, default 0.1).
 
-```typescript
-await delay.random(1000, 3000); // Random delay 1-3 seconds
-```
+### `delay.between(min: number, max: number): Promise<void>`
 
-### `delay.between(min: number, max: number, options?: DelayOptions): Promise<void>`
+Waits a random duration in `[min, max)`.
 
-Alias for `delay.random()`.
-
-```typescript
-await delay.between(500, 1500); // Random delay 0.5-1.5 seconds
-```
+`addJitter(ms, jitter)` and `randomBetween(min, max)` are exported for custom use.
 
 ## High-Precision Timing
 
-### `delay.precise(ms: number, options?: DelayOptions): Promise<void>`
+### `delay.precise(ms: number): Promise<void>`
 
-High-precision delay using performance timing.
-
-```typescript
-await delay.precise(100.5); // Precise 100.5ms delay
-```
+Sleeps in short `setTimeout` chunks and busy-waits the last few milliseconds
+for sub-millisecond accuracy. Blocks the thread for up to ~4ms; use only when
+you need the accuracy.
 
 ## Promise Utilities
 
-### `delay.race<T>(promises: Promise<T>[], timeout: number): Promise<T>`
+### `delay.race<T>(promises: Promise<T>[], timeout: number, timeoutError?: Error): Promise<T>`
 
-Race promises with timeout.
-
-```typescript
-const result = await delay.race([
-  fetch('/api/fast'),
-  fetch('/api/slow')
-], 5000); // Timeout after 5 seconds
-```
-
-### `delay.timeout<T>(promise: Promise<T>, ms: number): Promise<T>`
-
-Add timeout to any promise.
+Settles with the first promise to settle, or rejects with `timeoutError` (default:
+`DelayError` with code `TIMEOUT`) after `timeout` ms. The timer is cleared once
+the race settles, and promises that reject later do not cause unhandled rejections.
 
 ```typescript
-const data = await delay.timeout(
-  fetch('/api/data'),
-  3000 // 3 second timeout
-);
+const result = await delay.race([fetch('/api/fast'), fetch('/api/slow')], 5000);
 ```
 
-### `delay.minimum<T>(promise: Promise<T>, minTime: number): Promise<T>`
+### `delay.timeout(ms: number, error?: Error, options?: TimeoutOptions): Promise<never>`
 
-Ensure minimum execution time.
+Returns a promise that rejects after `ms`. Typically used with `Promise.race`.
+Pass a `signal` so the timer can be cleared once the work finishes (otherwise it
+keeps a Node.js process alive until it fires), or `unref: true`.
 
 ```typescript
-// Ensure at least 1 second execution time
-const result = await delay.minimum(
-  quickOperation(),
-  1000
-);
+const controller = new AbortController();
+try {
+  const data = await Promise.race([
+    fetch('/api/data'),
+    delay.timeout(3000, new Error('Request timed out'), { signal: controller.signal }),
+  ]);
+} finally {
+  controller.abort(); // clears the timer
+}
 ```
+
+### `delay.minimum<T>(promise: Promise<T>, ms: number): Promise<T>`
+
+Resolves with the promise's value, but not before `ms` has passed.
 
 ## Rate Limiting
 
-### `delay.throttle<T extends Function>(fn: T, ms: number, options?: ThrottleOptions): T`
+### `delay.throttle(fn, ms, options?: { leading?: boolean; trailing?: boolean })`
 
-Throttle function execution.
+Invokes `fn` at most once per `ms`. With the default `trailing: true`, calls made
+during the wait are coalesced into one trailing call.
 
-**Options:**
-```typescript
-interface ThrottleOptions {
-  leading?: boolean;  // Execute on leading edge (default: true)
-  trailing?: boolean; // Execute on trailing edge (default: true)
-}
-```
+### `delay.debounce(fn, ms, options?: { leading?: boolean; trailing?: boolean; maxWait?: number })`
 
-```typescript
-const throttledSave = delay.throttle(() => {
-  console.log('Saving...');
-}, 1000);
-
-// Call multiple times, executes max once per second
-throttledSave();
-throttledSave();
-throttledSave();
-```
-
-### `delay.debounce<T extends Function>(fn: T, ms: number, options?: DebounceOptions): T`
-
-Debounce function execution.
-
-**Options:**
-```typescript
-interface DebounceOptions {
-  leading?: boolean;  // Execute on leading edge (default: false)
-  trailing?: boolean; // Execute on trailing edge (default: true)
-  maxWait?: number;   // Maximum wait time
-}
-```
-
-```typescript
-const debouncedSearch = delay.debounce((query) => {
-  console.log('Searching for:', query);
-}, 300);
-
-// Only executes once after typing stops
-debouncedSearch('a');
-debouncedSearch('ab');
-debouncedSearch('abc'); // Only this triggers search after 300ms
-```
+Delays `fn` until `ms` have passed without another call. Returns the debounced
+function with `cancel()` and `flush()`.
 
 ## Browser Utilities
 
-### `delay.nextFrame(): Promise<number>`
-
-Wait for next animation frame.
-
 ```typescript
-await delay.nextFrame();
-// Animation code here
+delay.nextFrame(): Promise<number>                               // requestAnimationFrame
+delay.idle(options?: IdleRequestOptions): Promise<IdleDeadline>  // requestIdleCallback (setTimeout fallback)
 ```
 
-### `delay.idle(options?: IdleOptions): Promise<IdleDeadline>`
-
-Wait for browser idle time.
-
-```typescript
-const deadline = await delay.idle({ timeout: 1000 });
-console.log('Time remaining:', deadline.timeRemaining());
-```
+`nextFrame()` rejects with `UNSUPPORTED_ENVIRONMENT` where
+`requestAnimationFrame` is missing (e.g. Node.js). `waitForDOMReady()`,
+`waitForWindowLoad()` and `getEnvironmentCapabilities()` are also exported.
 
 ## Batch Processing
 
-### `delay.batch(): BatchScheduler`
+### `delay.batch(options?: { maxBatchSize?: number; batchWindow?: number }): BatchScheduler`
 
-Create batch scheduler for multiple delays.
+Collects delays added within `batchWindow` ms (default 16) and runs equal
+durations on a single timer.
 
 ```typescript
-const scheduler = delay.batch();
-
-const promises = [
-  scheduler.add(1000),
-  scheduler.add(2000),
-  scheduler.add(1500)
-];
-
-await Promise.all(promises);
+const scheduler = delay.batch({ maxBatchSize: 50 });
+await Promise.all([scheduler.add(100), scheduler.add(100), scheduler.add(200)]);
+scheduler.flush(); // process pending delays now
+scheduler.clear(); // reject pending delays
 ```
 
 ## Plugin System
 
-### `delay.use(plugin: DelayPlugin): void`
-
-Register a plugin.
+### `delay.use(plugin: DelayPlugin): void` / `delay.unuse(name: string): void`
 
 ```typescript
-import { createLoggingPlugin } from '@oxog/delay/plugins';
+interface DelayPlugin {
+  name: string;
+  version: string;
+  init?(delay: DelayInstance): void;               // receives the callable `delay`
+  wrap?(next: DelayFunction): DelayFunction;       // intercept delays
+  destroy?(): void;                                // called by delay.unuse(name)
+}
 
-delay.use(createLoggingPlugin());
+type DelayFunction = (ms: number, options?: DelayOptions) => Promise<void>;
+```
+
+`wrap` hooks see `delay(ms)`, the unit helpers, `delay.for`, `delay.random` and
+`delay.between`. The most recently registered plugin wraps outermost. If `init`
+throws, the plugin is not registered.
+
+```typescript
+delay.use({
+  name: 'tracing',
+  version: '1.0.0',
+  wrap: (next) => async (ms, options) => {
+    console.time(`delay ${ms}`);
+    try {
+      await next(ms, options);
+    } finally {
+      console.timeEnd(`delay ${ms}`);
+    }
+  },
+});
 ```
 
 ### Built-in Plugins
 
-#### Logging Plugin
 ```typescript
-import { createLoggingPlugin } from '@oxog/delay/plugins';
+import delay, { createLoggingPlugin, createMetricsPlugin, createDebugPlugin } from '@oxog/delay';
 
-delay.use(createLoggingPlugin({
-  level: 'info',
-  prefix: '[delay]'
-}));
-```
+// Logs "[delay] Starting delay of 100ms" / "[delay] Delay completed in …"
+delay.use(createLoggingPlugin());
 
-#### Metrics Plugin
-```typescript
-import { createMetricsPlugin } from '@oxog/delay/plugins';
-
+// Adds delay.getMetrics(): { totalDelays, totalTime, averageDelay, minDelay, maxDelay }
 delay.use(createMetricsPlugin());
+await delay(100);
+console.log((delay as any).getMetrics().totalDelays); // 1
 
-// Access metrics
-const metrics = delay.getMetrics();
-console.log(metrics.totalDelays);
-```
-
-#### Debug Plugin
-```typescript
-import { createDebugPlugin } from '@oxog/delay/plugins';
-
+// Adds delay.debug: { isDebugMode, logLevel, setLogLevel(level), log(level, message, data?) }
 delay.use(createDebugPlugin());
 
-// Enable debug mode
-delay.debug.enabled = true;
+delay.unuse('metrics'); // removes getMetrics again
 ```
 
 ## Error Handling
 
 ### DelayError
 
-Custom error class for delay-specific errors.
-
 ```typescript
+import { DelayError, DelayErrorCode } from '@oxog/delay';
+
 try {
-  await delay(-1000); // Invalid delay
+  await delay(-1000);
 } catch (error) {
   if (error instanceof DelayError) {
-    console.log('Error code:', error.code);
-    console.log('Details:', error.details);
+    console.log(error.code);    // 'NEGATIVE_DELAY'
+    console.log(error.details); // { value: -1000 }
   }
 }
 ```
 
-### Error Codes
+### Error Codes (`DelayErrorCode`)
 
-- `INVALID_DELAY` - Invalid delay value
-- `INVALID_TIME_STRING` - Invalid time string format
-- `DELAY_CANCELLED` - Delay was cancelled
-- `TIMEOUT_EXCEEDED` - Timeout exceeded
-- `RETRY_EXHAUSTED` - Retry attempts exhausted
+| Member                    | Value                     | Meaning                              |
+| ------------------------- | ------------------------- | ------------------------------------ |
+| `CANCELLED`               | `DELAY_CANCELLED`         | Delay was cancelled / aborted        |
+| `INVALID_TIME`            | `INVALID_TIME`            | Not a finite number / invalid Date   |
+| `INVALID_TIME_STRING`     | `INVALID_TIME_STRING`     | Unparseable time string              |
+| `NEGATIVE_DELAY`          | `NEGATIVE_DELAY`          | Negative duration                    |
+| `TIMEOUT`                 | `TIMEOUT`                 | `race()` / `timeout()` timed out     |
+| `RETRY_EXHAUSTED`         | `RETRY_EXHAUSTED`         | All retry attempts failed            |
+| `INVALID_OPTIONS`         | `INVALID_OPTIONS`         | Invalid options / plugin             |
+| `UNSUPPORTED_ENVIRONMENT` | `UNSUPPORTED_ENVIRONMENT` | Browser API missing                  |
 
 ## TypeScript Types
 
-### Core Interfaces
-
-```typescript
-interface DelayInstance {
-  (ms: number, options?: DelayOptions): Promise<void>;
-  ms(milliseconds: number, options?: DelayOptions): Promise<void>;
-  seconds(seconds: number, options?: DelayOptions): Promise<void>;
-  minutes(minutes: number, options?: DelayOptions): Promise<void>;
-  hours(hours: number, options?: DelayOptions): Promise<void>;
-  days(days: number, options?: DelayOptions): Promise<void>;
-  for(timeString: string, options?: DelayOptions): Promise<void>;
-  until(condition: Date | string | (() => boolean | Promise<boolean>), options?: ConditionalOptions): Promise<void>;
-  while(predicate: () => boolean | Promise<boolean>, options?: ConditionalOptions): Promise<void>;
-  cancellable(ms: number, options?: DelayOptions): CancellablePromise<void>;
-  retry<T>(fn: () => T | Promise<T>, options?: RetryOptions): Promise<T>;
-  repeat(fn: Function, interval: number): RepeatController;
-  random(min: number, max: number, options?: DelayOptions): Promise<void>;
-  between(min: number, max: number, options?: DelayOptions): Promise<void>;
-  precise(ms: number, options?: DelayOptions): Promise<void>;
-  batch(): BatchScheduler;
-  race<T>(promises: Promise<T>[], timeout: number): Promise<T>;
-  timeout<T>(promise: Promise<T>, ms: number): Promise<T>;
-  minimum<T>(promise: Promise<T>, minTime: number): Promise<T>;
-  throttle<T extends Function>(fn: T, ms: number, options?: ThrottleOptions): T;
-  debounce<T extends Function>(fn: T, ms: number, options?: DebounceOptions): T;
-  nextFrame(): Promise<number>;
-  idle(options?: IdleOptions): Promise<IdleDeadline>;
-  use(plugin: DelayPlugin): void;
-}
-```
-
-### Option Interfaces
-
-```typescript
-interface DelayOptions {
-  signal?: AbortSignal;
-  onProgress?: ProgressCallback;
-  progressInterval?: number;
-}
-
-interface RetryOptions {
-  attempts: number;
-  delay: number;
-  backoff?: 'linear' | 'exponential';
-  backoffFactor?: number;
-  maxDelay?: number;
-  onRetry?: (error: Error, attempt: number) => void;
-}
-
-interface ConditionalOptions {
-  checkInterval?: number;
-  timeout?: number;
-  signal?: AbortSignal;
-}
-
-interface ThrottleOptions {
-  leading?: boolean;
-  trailing?: boolean;
-}
-
-interface DebounceOptions {
-  leading?: boolean;
-  trailing?: boolean;
-  maxWait?: number;
-}
-```
-
-### Utility Types
-
-```typescript
-type ProgressCallback = (elapsed: number, total: number) => void;
-
-interface CancellablePromise<T> extends Promise<T> {
-  cancel(): void;
-  isCancelled(): boolean;
-}
-
-interface RepeatController {
-  pause(): void;
-  resume(): void;
-  stop(): void;
-  isPaused(): boolean;
-  isStopped(): boolean;
-}
-
-interface BatchScheduler {
-  add(ms: number, options?: DelayOptions): Promise<void>;
-  addAll(delays: number[]): Promise<void[]>;
-  clear(): void;
-}
-```
+All types are exported from the package root: `DelayInstance`, `DelayOptions`,
+`TimeoutOptions`, `CancellableDelay`, `RetryOptions`, `RepeatOptions`,
+`RepeatController`, `RandomDelayOptions`, `BatchDelayOptions`, `BatchScheduler`,
+`ThrottleOptions`, `DebounceOptions`, `DelayPlugin`, `DelayFunction`,
+`DelayMetrics`, `ProgressCallback`, `TimeUnit`.
 
 ---
 
-For more examples and advanced usage, see the [examples directory](../examples/) in the repository.
+For more examples, see the [examples directory](../examples/) in the repository.

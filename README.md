@@ -5,7 +5,6 @@ A comprehensive, zero-dependency delay/timeout utility library with advanced tim
 [![npm version](https://badge.fury.io/js/@oxog%2Fdelay.svg)](https://badge.fury.io/js/@oxog%2Fdelay)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Coverage](https://img.shields.io/badge/Coverage-100%25-green.svg)]()
 
 ## Features
 
@@ -19,12 +18,14 @@ A comprehensive, zero-dependency delay/timeout utility library with advanced tim
 - 🎯 **Conditional delays** - Wait until/while conditions are met
 - 📊 **Progress tracking** - Monitor delay progress with callbacks
 - 🎲 **Randomization** - Add jitter and random delays
-- ⚡ **High precision** - Drift-compensated timing for accuracy
+- ⚡ **High precision** - `setTimeout` plus a short busy-wait for sub-millisecond accuracy
+- ⏳ **Long delays** - Durations beyond `setTimeout`'s ~24.8-day limit are chained, not fired early
+- 💤 **`unref` option** - Pending timers need not keep a Node.js process alive
 - 🚦 **Throttle & Debounce** - Rate limiting utilities
 - 🌐 **Browser utilities** - requestAnimationFrame and requestIdleCallback wrappers
 - 🔌 **Plugin system** - Extensible architecture
 - 📈 **Batch processing** - Optimize multiple delays
-- 🛡️ **100% test coverage** - Thoroughly tested
+- 🛡️ **Thoroughly tested** - Fake-timer unit tests plus packed-package smoke tests
 
 ## Installation
 
@@ -53,7 +54,7 @@ setTimeout(() => cancellable.cancel(), 1000);
 
 // Wait until conditions
 await delay.until(() => document.readyState === 'complete');
-await delay.until('14:30');        // Wait until 2:30 PM today
+await delay.until('14:30');        // Wait until the next 2:30 PM
 
 // Retry with backoff
 const result = await delay.retry(async () => {
@@ -119,21 +120,28 @@ if (cancellable.isCancelled()) {
 // With AbortController
 const controller = new AbortController();
 await delay(5000, { signal: controller.signal });
+
+// Node.js: don't keep the process alive just for this timer
+await delay(60_000, { unref: true });
 ```
+
+Cancelling (via `cancel()` or an `AbortSignal`) clears the timer and rejects with a
+`DelayError` whose `code` is `DelayErrorCode.CANCELLED`. A cancelled `delay.cancellable()`
+that nobody awaits does not trigger an unhandled rejection.
 
 ### Conditional Delays
 
 ```typescript
 // Wait until condition is true
 await delay.until(() => document.readyState === 'complete');
-await delay.until(() => window.myGlobalVar !== undefined);
+await delay.until(() => document.querySelector('#app') !== null);
 
 // Wait until specific time
-await delay.until('14:30');        // 2:30 PM today
+await delay.until('14:30');        // 2:30 PM today/tomorrow
 await delay.until('9:00 AM');      // 9:00 AM today/tomorrow
 
-// Wait until specific date
-await delay.until(new Date('2024-12-25'));
+// Wait until specific date (even months ahead)
+await delay.until(new Date('2030-12-25'));
 
 // Wait while condition is true
 await delay.while(() => isLoading);
@@ -164,7 +172,7 @@ await delay.retry(operation, {
 await delay.retry(operation, {
   attempts: 3,
   delay: 1000,
-  retryIf: (error) => error.code === 'NETWORK_ERROR',
+  retryIf: (error) => error.message.includes('ECONNRESET'),
   onRetry: (error, attempt) => {
     console.log(`Retry attempt ${attempt}: ${error.message}`);
   }
@@ -228,19 +236,27 @@ const result = await delay.race([
 ], 5000, new Error('Operation timed out'));
 
 // Ensure minimum execution time
-const result = await delay.minimum(
+const atLeastOneSecond = await delay.minimum(
   quickOperation(),
   1000  // Ensure it takes at least 1 second
 );
 
-// Create timeout promise
-const timeoutPromise = delay.timeout(5000, new Error('Custom timeout'));
+// Create timeout promise (pass a signal so the timer can be cleared afterwards)
+const controller = new AbortController();
+try {
+  await Promise.race([
+    doWork(),
+    delay.timeout(5000, new Error('Custom timeout'), { signal: controller.signal })
+  ]);
+} finally {
+  controller.abort(); // clears the pending timeout timer
+}
 ```
 
 ### High-Precision Timing
 
 ```typescript
-// Drift-compensated precision timing
+// High-precision timing (busy-waits the last few milliseconds)
 await delay.precise(1000);
 
 // Batch multiple delays for efficiency
@@ -259,7 +275,7 @@ await Promise.all(promises);
 // Throttle function calls
 const throttledSave = delay.throttle(saveData, 1000);
 throttledSave();  // Executes immediately
-throttledSave();  // Ignored (within 1 second)
+throttledSave();  // Coalesced: runs once when the 1s window ends (trailing call)
 
 // Debounce function calls
 const debouncedSearch = delay.debounce(performSearch, 300);
@@ -287,31 +303,44 @@ await delay.until(() => document.readyState === 'complete');
 
 ### Plugin System
 
-```typescript
+```javascript
 // Use built-in plugins
-import { createLoggingPlugin, createMetricsPlugin } from '@oxog/delay';
+import delay, { createLoggingPlugin, createMetricsPlugin } from '@oxog/delay';
 
-delay.use(createLoggingPlugin());
-delay.use(createMetricsPlugin());
+delay.use(createLoggingPlugin());   // logs every delay
+delay.use(createMetricsPlugin());   // adds delay.getMetrics()
+
+await delay(100);
+console.log(delay.getMetrics().totalDelays); // 1
+
+delay.unuse('logging');             // unregister (calls the plugin's destroy())
 
 // Create custom plugin
 const customPlugin = {
   name: 'custom',
   version: '1.0.0',
   init(delayInstance) {
-    // Enhance delay instance
+    // Enhance delay instance (this is the same `delay` function you imported)
     delayInstance.customMethod = () => {
       console.log('Custom functionality');
     };
+  },
+  // Optional: intercept delay(), the unit helpers, for(), random() and between()
+  wrap(next) {
+    return (ms, options) => next(ms, options);
   }
 };
 
 delay.use(customPlugin);
 ```
 
+See [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) for details.
+
 ## Error Handling
 
-The library provides a comprehensive error system with specific error codes:
+The library provides a comprehensive error system with specific error codes.
+Functions that return a promise report invalid input by rejecting (they never
+throw synchronously), so both `await` + `try/catch` and `.catch()` work:
 
 ```typescript
 import { DelayError, DelayErrorCode } from '@oxog/delay';
@@ -341,12 +370,13 @@ DelayErrorCode.UNSUPPORTED_ENVIRONMENT  // Feature not supported
 - **Batch processing**: Use `delay.batch()` for multiple similar delays
 - **Precise timing**: Use `delay.precise()` only when high accuracy is required
 - **Memory management**: Always clean up repeat controllers and cancellable delays
+- **Process lifetime**: Pass `{ unref: true }` to `delay()`, `delay.timeout()` or `delay.repeat()` for timers that should not keep Node.js running
 - **Progress callbacks**: Use reasonable `progressInterval` values (default: 100ms)
 
 ## Browser Support
 
 - Modern browsers with ES2020 support
-- Node.js 14+
+- Node.js 18+
 - Automatic fallbacks for missing APIs (requestIdleCallback, etc.)
 
 ## TypeScript Support

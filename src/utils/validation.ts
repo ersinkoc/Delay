@@ -37,9 +37,14 @@ export function validateRetryOptions(options: unknown): void {
 
   const opts = options as Record<string, unknown>;
 
-  if (typeof opts['attempts'] !== 'number' || opts['attempts'] < 1) {
+  const attempts = opts['attempts'];
+  if (
+    typeof attempts !== 'number' ||
+    attempts < 1 ||
+    !(Number.isInteger(attempts) || attempts === Infinity)
+  ) {
     throw new DelayError(
-      'Retry attempts must be a positive number',
+      'Retry attempts must be a positive integer (or Infinity)',
       DelayErrorCode.INVALID_OPTIONS,
       { attempts: opts['attempts'] }
     );
@@ -54,6 +59,14 @@ export function validateRetryOptions(options: unknown): void {
       );
     }
 
+    if (typeof opts['delay'] === 'number' && !Number.isFinite(opts['delay'])) {
+      throw new DelayError(
+        'Retry delay must be a finite number',
+        DelayErrorCode.INVALID_TIME,
+        { delay: opts['delay'] }
+      );
+    }
+
     if (typeof opts['delay'] === 'number' && opts['delay'] < 0) {
       throw new DelayError(
         'Retry delay cannot be negative',
@@ -61,6 +74,30 @@ export function validateRetryOptions(options: unknown): void {
         { delay: opts['delay'] }
       );
     }
+  }
+
+  const backoffFactor = opts['backoffFactor'];
+  if (
+    backoffFactor !== undefined &&
+    (typeof backoffFactor !== 'number' || !Number.isFinite(backoffFactor) || backoffFactor <= 0)
+  ) {
+    throw new DelayError(
+      'Retry backoffFactor must be a positive finite number',
+      DelayErrorCode.INVALID_OPTIONS,
+      { backoffFactor }
+    );
+  }
+
+  const maxDelay = opts['maxDelay'];
+  if (
+    maxDelay !== undefined &&
+    (typeof maxDelay !== 'number' || Number.isNaN(maxDelay) || maxDelay < 0)
+  ) {
+    throw new DelayError(
+      'Retry maxDelay must be a non-negative number',
+      DelayErrorCode.INVALID_OPTIONS,
+      { maxDelay }
+    );
   }
 
   if (opts['backoff'] && !['linear', 'exponential'].includes(opts['backoff'] as string)) {

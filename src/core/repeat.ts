@@ -1,5 +1,6 @@
 import { RepeatController, RepeatOptions } from '../types/index.js';
 import { validateFunction, validateDelay } from '../utils/validation.js';
+import { TimerHandle, setLongTimeout } from '../utils/timer.js';
 
 export function createRepeatDelay<T>(
   fn: () => T | Promise<T>,
@@ -9,10 +10,10 @@ export function createRepeatDelay<T>(
   validateFunction(fn, 'repeat function');
   validateDelay(interval);
 
-  const { onError, stopOnError = false } = options;
+  const { onError, stopOnError = false, unref = false } = options;
   let isRunning = true;
   let isPaused = false;
-  let timeoutId: NodeJS.Timeout | number | undefined;
+  let timer: TimerHandle | undefined;
 
   const executeNext = async (): Promise<void> => {
     if (!isRunning) {
@@ -46,7 +47,8 @@ export function createRepeatDelay<T>(
     }
 
     if (isRunning) {
-      timeoutId = setTimeout(executeNext, interval);
+      // Chained so intervals above the 32-bit setTimeout limit do not fire every ~1ms.
+      timer = setLongTimeout(() => void executeNext(), interval, unref);
     }
   };
 
@@ -56,10 +58,8 @@ export function createRepeatDelay<T>(
   return {
     stop(): void {
       isRunning = false;
-      if (timeoutId !== undefined) {
-        clearTimeout(timeoutId);
-        timeoutId = undefined;
-      }
+      timer?.clear();
+      timer = undefined;
     },
 
     pause(): void {

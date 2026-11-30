@@ -1,3 +1,4 @@
+import { getError } from '../helpers/get-error';
 /**
  * Regression tests for specific bug fixes
  * These tests verify that reported bugs have been fixed and don't regress
@@ -11,19 +12,14 @@ import delay from '../../src/index.js';
 
 describe('Bug Fix Regression Tests', () => {
   describe('BUG-003: parser.ts error type consistency', () => {
-    it('should throw DelayError (not generic Error) for invalid target type', () => {
-      expect(() => {
-        // @ts-expect-error: Testing invalid type
-        untilDelay(123);
-      }).toThrow(DelayError);
+    it('should throw DelayError (not generic Error) for invalid target type', async () => {
+      // @ts-expect-error: Testing invalid type
+      await expect(untilDelay(123)).rejects.toThrow(DelayError);
 
-      try {
-        // @ts-expect-error: Testing invalid type
-        untilDelay(123);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-      }
+      // @ts-expect-error: Testing invalid type
+      const error = await getError(() => untilDelay(123));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
     });
   });
 
@@ -36,12 +32,9 @@ describe('Bug Fix Regression Tests', () => {
         whileDelay(() => false, { signal: controller.signal })
       ).rejects.toThrow(DelayError);
 
-      try {
-        await whileDelay(() => false, { signal: controller.signal });
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.CANCELLED);
-      }
+      const error = await getError(() => whileDelay(() => false, { signal: controller.signal }));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.CANCELLED);
     });
 
     it('should throw DelayError when cancelled during while delay', async () => {
@@ -56,27 +49,26 @@ describe('Bug Fix Regression Tests', () => {
         whileDelay(() => true, { signal: controller.signal })
       ).rejects.toThrow(DelayError);
 
-      try {
+      const error = await getError(async () => {
         const controller2 = new AbortController();
         setTimeout(() => controller2.abort(), 100);
         await whileDelay(() => true, { signal: controller2.signal });
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.CANCELLED);
-      }
+      });
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.CANCELLED);
     });
 
-    it('should throw DelayError for invalid target in until delay', () => {
+    it('should resolve (not throw) for a target date in the past', async () => {
       // Test with a date in the past
       const pastDate = new Date('1970-01-01');
 
       // This should not throw, just resolve immediately (with warning)
-      expect(untilDelay(pastDate)).resolves.toBeUndefined();
+      await expect(untilDelay(pastDate)).resolves.toBeUndefined();
     });
   });
 
   describe('BUG-007, BUG-008, BUG-009: plugin-manager.ts error types', () => {
-    it('should throw DelayError when registering duplicate plugin', () => {
+    it('should throw DelayError when registering duplicate plugin', async () => {
       const manager = new PluginManager();
       const plugin = { name: 'test', version: '1.0.0' };
 
@@ -86,44 +78,35 @@ describe('Bug Fix Regression Tests', () => {
         manager.register(plugin);
       }).toThrow(DelayError);
 
-      try {
-        manager.register(plugin);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).details?.['pluginName']).toBe('test');
-      }
+      const error = await getError(() => manager.register(plugin));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).details?.['pluginName']).toBe('test');
     });
 
-    it('should throw DelayError when unregistering non-existent plugin', () => {
+    it('should throw DelayError when unregistering non-existent plugin', async () => {
       const manager = new PluginManager();
 
       expect(() => {
         manager.unregister('nonexistent');
       }).toThrow(DelayError);
 
-      try {
-        manager.unregister('nonexistent');
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).details?.['pluginName']).toBe('nonexistent');
-      }
+      const error = await getError(() => manager.unregister('nonexistent'));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).details?.['pluginName']).toBe('nonexistent');
     });
 
-    it('should throw DelayError when initializing without delay instance', () => {
+    it('should throw DelayError when initializing without delay instance', async () => {
       const manager = new PluginManager();
 
       expect(() => {
         manager.initializeAll();
       }).toThrow(DelayError);
 
-      try {
-        manager.initializeAll();
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-      }
+      const error = await getError(() => manager.initializeAll());
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
     });
   });
 
@@ -201,7 +184,7 @@ describe('Bug Fix Regression Tests', () => {
   });
 
   describe('General Error Type Consistency', () => {
-    it('should use DelayError consistently across all public APIs', () => {
+    it('should use DelayError consistently across all public APIs', async () => {
       // This test documents that all errors should be DelayError instances
       const errorTests = [
         // Parser errors
@@ -210,25 +193,17 @@ describe('Bug Fix Regression Tests', () => {
         () => new PluginManager().initializeAll(),
       ];
 
-      errorTests.forEach((test) => {
-        try {
-          test();
-          fail('Expected function to throw');
-        } catch (error) {
-          expect(error).toBeInstanceOf(DelayError);
-        }
-      });
+      for (const test of errorTests) {
+        expect(await getError(test)).toBeInstanceOf(DelayError);
+      }
     });
 
-    it('should include error codes in all DelayError instances', () => {
+    it('should include error codes in all DelayError instances', async () => {
       const validCodes = Object.values(DelayErrorCode);
 
-      try {
-        untilDelay(123 as unknown as Date);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect(validCodes).toContain((error as DelayError).code);
-      }
+      const error = await getError(() => untilDelay(123 as unknown as Date));
+      expect(error).toBeInstanceOf(DelayError);
+      expect(validCodes).toContain((error as DelayError).code);
     });
   });
 });

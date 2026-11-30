@@ -16,9 +16,8 @@ describe('Coverage Edge Cases', () => {
   });
 
   describe('Parser Edge Cases', () => {
-    it('should throw error for invalid target type in untilDelay', () => {
-      // Test line 28 in parser.ts
-      expect(() => untilDelay(123 as any)).toThrow('Invalid target type');
+    it('should reject for invalid target type in untilDelay', async () => {
+      await expect(untilDelay(123 as any)).rejects.toThrow('Invalid target type');
     });
 
     it('should reject immediately if signal is already aborted', async () => {
@@ -28,7 +27,7 @@ describe('Coverage Edge Cases', () => {
       
       await expect(
         delay.while(() => true, { signal: controller.signal })
-      ).rejects.toThrow('Delay was aborted');
+      ).rejects.toThrow('Delay was cancelled');
     });
   });
 
@@ -289,7 +288,7 @@ describe('Coverage Edge Cases', () => {
   });
 
   describe('Delay Edge Cases', () => {
-    it('should handle NodeJS.Timeout type in delay cleanup', () => {
+    it('should handle NodeJS.Timeout type in delay cleanup', async () => {
       // Test lines 41,48 in delay.ts
       const originalSetTimeout = global.setTimeout;
       const originalSetInterval = global.setInterval;
@@ -309,10 +308,10 @@ describe('Coverage Edge Cases', () => {
       // Abort to trigger cleanup
       controller.abort();
       
-      expect(promise).rejects.toThrow('Delay was cancelled');
-      
       global.setTimeout = originalSetTimeout;
       global.setInterval = originalSetInterval;
+
+      await expect(promise).rejects.toThrow('Delay was cancelled');
     });
 
     it('should handle progress interval cleanup when elapsed >= ms', () => {

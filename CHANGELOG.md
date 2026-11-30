@@ -1,5 +1,74 @@
 # Changelog
 
+## [1.1.0] - 2026-11-30
+
+This release also contains fixes from the source tree that were never published
+after 1.0.3 (marked "unreleased since 1.0.3" below).
+
+### Fixed
+- **Delays longer than ~24.8 days no longer fire after 1 ms.** `setTimeout` caps at
+  2^31-1 ms; `delay()`, `delay.days()`, `delay.until(date)`, `delay.race()`,
+  `delay.timeout()` and `delay.repeat()` now chain timers for longer durations
+  (previously `delay.days(30)` resolved almost immediately and `repeat()` with such an
+  interval ran every millisecond).
+- **Plugins work.** `delay.use(createLoggingPlugin())` and `createMetricsPlugin()`
+  threw `TypeError: delay.bind is not a function`; plugin `init()` received an internal
+  object instead of the `delay` function, so `delay.getMetrics`, `delay.debug` and the
+  README custom-plugin example (`delayInstance.customMethod = ...`) never showed up on
+  `delay`. A plugin whose `init()` throws is no longer left half-registered.
+- **TypeScript ESM consumers can call the default export.** 1.0.3 shipped a single
+  CommonJS-flavoured `.d.ts`, so with `moduleResolution: NodeNext`
+  `import delay from '@oxog/delay'; delay(10)` failed with "This expression is not callable".
+- `parseTimeString()` / `delay.for()` silently ignored text they did not understand
+  (`'-5s'` → 5000, `'5s garbage'` → 5000, `'1.2.3s'` → 2300) and took quadratic time on
+  long digit runs (a 40 000-character input took ~3.5 s). Input must now consist
+  entirely of `<number><unit>` pairs separated by spaces or commas; parsing is linear.
+- Promise-returning APIs (`delay()`, unit helpers, `for`, `until`, `cancellable`,
+  `random`, `between`, `precise`, `race`, `timeout`, `nextFrame`, `waitForDOMReady`, …)
+  now return a rejected promise for invalid input instead of throwing synchronously,
+  so `.catch()` handlers see the error.
+- A throwing `onProgress` callback now rejects the delay and clears its timers instead of
+  throwing from inside a timer (uncaught exception) and leaking the progress interval.
+- Zero-millisecond delays no longer leave an `abort` listener on the caller's signal.
+- Cancellation always rejects with the same `DelayError` (`DELAY_CANCELLED`,
+  "Delay was cancelled"); an already-aborted signal used to say "Delay was aborted".
+  The signal's `reason` is available as `error.details.reason`.
+- Calling `cancel()` on a `delay.cancellable()` that already completed no longer flips
+  `isCancelled()` to `true`. Cancelling one that nobody awaits (the README example) no
+  longer raises an unhandled promise rejection.
+- `delay.precise()` validates its argument (negative / NaN resolved immediately).
+- `delay.retry()` validates `attempts` (must be a positive integer or `Infinity`; `NaN`
+  made zero calls and `2.5` rethrew the raw error), `delay` (finite), `backoffFactor`
+  (> 0) and `maxDelay` (>= 0). `addJitter()` rejects a `NaN` jitter and
+  `randomBetween()` rejects non-finite bounds.
+- Debounce with `maxWait` computes the remaining wait from the last invocation
+  (unreleased since 1.0.3).
+- Parser and plugin-manager errors are `DelayError`s with codes (unreleased since 1.0.3).
+- The ESM build is marked `"type": "module"` so it loads on Node.js versions without
+  module-syntax detection (unreleased since 1.0.3).
+
+### Added
+- `unref` option for `delay()` (and everything taking `DelayOptions`), `delay.timeout()`
+  and `delay.repeat()`: the pending timer no longer keeps a Node.js process alive.
+- `delay.timeout(ms, error?, { signal, unref })`: abort the signal to clear the timer.
+- Plugin `wrap(next)` hook to intercept `delay()`, the unit helpers, `for`, `random`
+  and `between`; `delay.unuse(name)` to unregister a plugin (calls `destroy()`, and the
+  built-in metrics/debug plugins remove what they added).
+- Exported types `TimeoutOptions`, `DelayFunction`, `DelayMetrics`, `RepeatOptions`.
+
+### Changed
+- Packaging: separate type declarations for the ESM (`dist/esm/*.d.ts`) and CommonJS
+  (`dist/cjs/*.d.ts`) builds behind `exports` conditions; `dist/types` is gone and
+  source maps are no longer shipped. `./package.json` is exported.
+- `engines.node` is now `>=18` (the tested range; `delay.cancellable()` already needed a
+  global `AbortController`).
+- `progressInterval` must be a positive finite number when `onProgress` is set.
+- Metrics plugin: `averageDelay` is averaged over completed delays only.
+- `throttle` README example corrected: calls inside the window are coalesced into one
+  trailing call (default `trailing: true`), not ignored.
+- Releases are published from GitHub Actions (`publish.yml`, manual dispatch, npm
+  trusted publishing); local publish scripts were removed.
+
 ## [1.0.3] - 2025-07-20
 
 ### Fixed

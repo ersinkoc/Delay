@@ -1,3 +1,4 @@
+import { getError } from '../helpers/get-error';
 jest.mock('../../src/core/delay', () => ({
   createBasicDelay: jest.fn((ms: number) => {
     return new Promise(resolve => {
@@ -386,11 +387,8 @@ describe('Retry Mechanism', () => {
       
       await expect(promise).rejects.toThrow(DelayError);
       
-      try {
-        await promise;
-      } catch (error) {
-        expect((error as DelayError).details?.['originalError']).toBe(originalError);
-      }
+      const error = await getError(() => promise);
+      expect((error as DelayError).details?.['originalError']).toBe(originalError);
     });
   });
 });

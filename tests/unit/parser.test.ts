@@ -1,3 +1,4 @@
+import { promiseState } from '../helpers/promise-state';
 import { forDelay, untilDelay, whileDelay } from '../../src/core/parser';
 import { parseTimeString, parseTimeUntil } from '../../src/utils/time.js';
 import { DelayError } from '../../src/types/index.js';
@@ -155,7 +156,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const promise = forDelay('500ms');
       
       jest.advanceTimersByTime(499);
-      expect(promise).not.toHaveResolved();
+      expect(await promiseState(promise)).toBe('pending');
       
       jest.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
@@ -165,7 +166,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const promise = forDelay('1s 500ms');
       
       jest.advanceTimersByTime(1499);
-      expect(promise).not.toHaveResolved();
+      expect(await promiseState(promise)).toBe('pending');
       
       jest.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
@@ -193,11 +194,13 @@ describe('Time Parsing and Conditional Delays', () => {
     });
 
     it('should wait until specific date', async () => {
+      // beforeEach re-installs fake timers (resetting the clock), so pin it here.
+      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
       const targetDate = new Date('2024-01-01 10:00:30'); // 30 seconds later
       const promise = untilDelay(targetDate);
       
       jest.advanceTimersByTime(29000);
-      expect(promise).not.toHaveResolved();
+      expect(await promiseState(promise)).toBe('pending');
       
       jest.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
@@ -229,7 +232,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const promise = untilDelay('10:01'); // 1 minute later
       
       jest.advanceTimersByTime(59000);
-      expect(promise).not.toHaveResolved();
+      expect(await promiseState(promise)).toBe('pending');
       
       jest.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
@@ -305,33 +308,4 @@ describe('Time Parsing and Conditional Delays', () => {
       await expect(promise).resolves.toBeUndefined();
     });
   });
-});
-
-// Helper for promise resolution testing
-declare global {
-  namespace jest {
-    interface Matchers<R> {
-      toHaveResolved(): R;
-    }
-  }
-}
-
-expect.extend({
-  toHaveResolved(received: Promise<any>) {
-    const promise = received;
-    let resolved = false;
-    
-    promise.then(() => { resolved = true; }).catch(() => {});
-    
-    return new Promise((resolve) => {
-      setImmediate(() => {
-        resolve({
-          message: () => resolved 
-            ? `Expected promise not to have resolved`
-            : `Expected promise to have resolved`,
-          pass: resolved,
-        });
-      });
-    });
-  },
 });

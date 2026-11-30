@@ -1,3 +1,4 @@
+import { promiseState } from '../helpers/promise-state';
 import delay from '../../src/index.js';
 import { DelayError } from '../../src/types/index.js';
 
@@ -173,7 +174,7 @@ describe('Delay Integration Tests', () => {
       const promise = delay.minimum(fastPromise, 200);
       
       jest.advanceTimersByTime(100);
-      expect(promise).not.toHaveResolved();
+      expect(await promiseState(promise)).toBe('pending');
       
       jest.advanceTimersByTime(100);
       await expect(promise).resolves.toBe('fast');
@@ -254,10 +255,10 @@ describe('Delay Integration Tests', () => {
   });
 
   describe('Error handling', () => {
-    it('should throw DelayError for invalid inputs', () => {
-      expect(() => delay(-100)).toThrow(DelayError);
-      expect(() => delay(NaN)).toThrow(DelayError);
-      expect(() => delay.for('invalid')).toThrow(DelayError);
+    it('should throw DelayError for invalid inputs', async () => {
+      await expect(delay(-100)).rejects.toThrow(DelayError);
+      await expect(delay(NaN)).rejects.toThrow(DelayError);
+      await expect(delay.for('invalid')).rejects.toThrow(DelayError);
     });
 
     it('should handle AbortSignal cancellation', async () => {
@@ -336,31 +337,4 @@ describe('Delay Integration Tests', () => {
       await expect(delays[2]).resolves.toBeUndefined();
     });
   });
-});
-
-// Helper matcher
-declare global {
-  namespace jest {
-    interface Matchers<R> {
-      toHaveResolved(): R;
-    }
-  }
-}
-
-expect.extend({
-  toHaveResolved(received: Promise<any>) {
-    let resolved = false;
-    received.then(() => { resolved = true; }).catch(() => {});
-    
-    return new Promise((resolve) => {
-      setImmediate(() => {
-        resolve({
-          message: () => resolved 
-            ? `Expected promise not to have resolved`
-            : `Expected promise to have resolved`,
-          pass: resolved,
-        });
-      });
-    });
-  },
 });

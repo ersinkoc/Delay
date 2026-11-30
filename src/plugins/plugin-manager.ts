@@ -1,16 +1,41 @@
-import { DelayPlugin, DelayInstance, DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import {
+  DelayPlugin,
+  DelayInstance,
+  DelayOptions,
+  DelayFunction,
+  DelayError,
+  DelayErrorCode,
+} from '../types/index.js';
+import { createBasicDelay } from '../core/delay.js';
+import { toPromise } from '../utils/timer.js';
 
 export class PluginManager {
   private plugins: Map<string, DelayPlugin> = new Map();
   private delayInstance: DelayInstance | null = null;
+  private pipeline: DelayFunction = createBasicDelay;
 
   setDelayInstance(instance: DelayInstance): void {
     this.delayInstance = instance;
   }
 
+  /**
+   * Runs the core delay through every registered plugin's `wrap` hook
+   * (the most recently registered plugin is outermost).
+   */
+  run(ms: number, options?: DelayOptions): Promise<void> {
+    return toPromise(() => this.pipeline(ms, options));
+  }
+
   register(plugin: DelayPlugin): void {
+    if (!plugin || typeof plugin !== 'object' || typeof plugin.name !== 'string' || plugin.name === '') {
+      throw new DelayError(
+        'Plugin must be an object with a non-empty string "name"',
+        DelayErrorCode.INVALID_OPTIONS,
+        { plugin }
+      );
+    }
+
     if (this.plugins.has(plugin.name)) {
-      // BUG-007 FIX: Use DelayError instead of generic Error
       throw new DelayError(
         `Plugin with name "${plugin.name}" is already registered`,
         DelayErrorCode.INVALID_OPTIONS,
@@ -20,15 +45,23 @@ export class PluginManager {
 
     this.plugins.set(plugin.name, plugin);
 
-    if (this.delayInstance && plugin.init) {
-      plugin.init(this.delayInstance);
+    try {
+      if (this.delayInstance && plugin.init) {
+        plugin.init(this.delayInstance);
+      }
+      this.rebuildPipeline();
+    } catch (error) {
+      // A plugin whose setup failed must not stay half-registered (it would
+      // block a retry with "already registered").
+      this.plugins.delete(plugin.name);
+      this.rebuildPipeline();
+      throw error;
     }
   }
 
   unregister(pluginName: string): void {
     const plugin = this.plugins.get(pluginName);
     if (!plugin) {
-      // BUG-008 FIX: Use DelayError instead of generic Error
       throw new DelayError(
         `Plugin with name "${pluginName}" is not registered`,
         DelayErrorCode.INVALID_OPTIONS,
@@ -36,11 +69,13 @@ export class PluginManager {
       );
     }
 
+    // Remove first so a throwing destroy() cannot leave the plugin active.
+    this.plugins.delete(pluginName);
+    this.rebuildPipeline();
+
     if (plugin.destroy) {
       plugin.destroy();
     }
-
-    this.plugins.delete(pluginName);
   }
 
   get(pluginName: string): DelayPlugin | undefined {
@@ -56,7 +91,11 @@ export class PluginManager {
   }
 
   clear(): void {
-    for (const plugin of this.plugins.values()) {
+    const plugins = Array.from(this.plugins.values());
+    this.plugins.clear();
+    this.rebuildPipeline();
+
+    for (const plugin of plugins) {
       if (plugin.destroy) {
         try {
           plugin.destroy();
@@ -65,12 +104,10 @@ export class PluginManager {
         }
       }
     }
-    this.plugins.clear();
   }
 
   initializeAll(): void {
     if (!this.delayInstance) {
-      // BUG-009 FIX: Use DelayError instead of generic Error
       throw new DelayError(
         'Delay instance not set',
         DelayErrorCode.INVALID_OPTIONS
@@ -87,27 +124,34 @@ export class PluginManager {
       }
     }
   }
+
+  private rebuildPipeline(): void {
+    let pipeline: DelayFunction = createBasicDelay;
+    for (const plugin of this.plugins.values()) {
+      if (plugin.wrap) {
+        pipeline = plugin.wrap(pipeline);
+      }
+    }
+    this.pipeline = pipeline;
+  }
 }
 
 export function createLoggingPlugin(): DelayPlugin {
   return {
     name: 'logging',
     version: '1.0.0',
-    init(delay: DelayInstance): void {
-      const originalDelay = delay.bind({});
-
-      // Override the main delay function to add logging
-      Object.assign(delay, function(ms: number, options?: DelayOptions) {
+    wrap(next: DelayFunction): DelayFunction {
+      return (ms: number, options?: DelayOptions): Promise<void> => {
         // eslint-disable-next-line no-console
         console.log(`[delay] Starting delay of ${ms}ms`);
         const start = Date.now();
 
-        return originalDelay(ms, options).then(() => {
+        return next(ms, options).then(() => {
           const actual = Date.now() - start;
           // eslint-disable-next-line no-console
           console.log(`[delay] Delay completed in ${actual}ms (target: ${ms}ms)`);
         });
-      });
+      };
     },
     destroy(): void {
       // eslint-disable-next-line no-console
@@ -116,58 +160,68 @@ export function createLoggingPlugin(): DelayPlugin {
   };
 }
 
+export interface DelayMetrics {
+  totalDelays: number;
+  totalTime: number;
+  averageDelay: number;
+  minDelay: number;
+  maxDelay: number;
+}
+
 export function createMetricsPlugin(): DelayPlugin {
-  const metrics = {
+  const emptyMetrics = (): DelayMetrics => ({
     totalDelays: 0,
     totalTime: 0,
     averageDelay: 0,
     minDelay: Infinity,
     maxDelay: 0,
-  };
+  });
+  const metrics = emptyMetrics();
+  // Delays that ran to completion; the average is over these.
+  let completedDelays = 0;
+  let instance: Record<string, unknown> | undefined;
 
   return {
     name: 'metrics',
     version: '1.0.0',
     init(delay: DelayInstance): void {
-      const originalDelay = delay.bind({});
-
-      Object.assign(delay, function(ms: number, options?: DelayOptions) {
+      instance = delay as unknown as Record<string, unknown>;
+      instance['getMetrics'] = (): DelayMetrics => ({ ...metrics });
+    },
+    wrap(next: DelayFunction): DelayFunction {
+      return (ms: number, options?: DelayOptions): Promise<void> => {
         const start = Date.now();
         metrics.totalDelays++;
         metrics.minDelay = Math.min(metrics.minDelay, ms);
         metrics.maxDelay = Math.max(metrics.maxDelay, ms);
 
-        return originalDelay(ms, options).then(() => {
-          const actual = Date.now() - start;
-          metrics.totalTime += actual;
-          metrics.averageDelay = metrics.totalTime / metrics.totalDelays;
+        return next(ms, options).then(() => {
+          completedDelays++;
+          metrics.totalTime += Date.now() - start;
+          metrics.averageDelay = metrics.totalTime / completedDelays;
         });
-      });
-
-      // Add metrics accessor to delay instance
-      const delayWithMetrics = delay as unknown as Record<string, unknown>;
-      delayWithMetrics['getMetrics'] = (): typeof metrics => ({ ...metrics });
+      };
     },
     destroy(): void {
-      // Reset metrics
-      Object.assign(metrics, {
-        totalDelays: 0,
-        totalTime: 0,
-        averageDelay: 0,
-        minDelay: Infinity,
-        maxDelay: 0,
-      });
+      Object.assign(metrics, emptyMetrics());
+      completedDelays = 0;
+      if (instance) {
+        delete instance['getMetrics'];
+        instance = undefined;
+      }
     },
   };
 }
 
 export function createDebugPlugin(): DelayPlugin {
+  let instance: Record<string, unknown> | undefined;
+
   return {
     name: 'debug',
     version: '1.0.0',
     init(delay: DelayInstance): void {
       // Add debug information to the delay instance
-      const delayWithDebug = delay as unknown as Record<string, unknown>;
+      instance = delay as unknown as Record<string, unknown>;
       const debugObj = {
         isDebugMode: true,
         logLevel: 'info' as 'debug' | 'info' | 'warn' | 'error',
@@ -187,9 +241,13 @@ export function createDebugPlugin(): DelayPlugin {
           }
         },
       };
-      delayWithDebug['debug'] = debugObj;
+      instance['debug'] = debugObj;
     },
     destroy(): void {
+      if (instance) {
+        delete instance['debug'];
+        instance = undefined;
+      }
       // eslint-disable-next-line no-console
       console.log('[delay] Debug plugin destroyed');
     },

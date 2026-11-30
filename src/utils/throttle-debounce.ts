@@ -1,6 +1,6 @@
 import { ThrottleOptions, DebounceOptions } from '../types/index.js';
 
-export function throttle<T extends (...args: unknown[]) => unknown>(
+export function throttle<T extends (...args: never[]) => unknown>(
   fn: T,
   ms: number,
   options: ThrottleOptions = {}
@@ -121,7 +121,7 @@ export function throttle<T extends (...args: unknown[]) => unknown>(
   return throttled as unknown as T;
 }
 
-export function debounce<T extends (...args: unknown[]) => unknown>(
+export function debounce<T extends (...args: never[]) => unknown>(
   fn: T,
   ms: number,
   options: DebounceOptions = {}

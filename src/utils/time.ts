@@ -41,9 +41,26 @@ export function parseTimeString(timeString: string): number {
     return parseFloat(cleaned);
   }
 
-  // Pattern: number followed by unit, with optional whitespace
-  const pattern = /(\d+(?:\.\d+)?)\s*([a-z]+)/g;
-  const matches = [...cleaned.matchAll(pattern)];
+  // Tokens are "<number><unit>" pairs, optionally separated by whitespace or
+  // commas. The whole string must be consumed: anything else (a minus sign,
+  // stray words, "1.2.3s") is rejected instead of being silently ignored.
+  const token = /[\s,]*(\d+(?:\.\d+)?)\s*([a-z]+)[\s,]*/y;
+  const matches: RegExpExecArray[] = [];
+  let position = 0;
+
+  while (position < cleaned.length) {
+    token.lastIndex = position;
+    const match = token.exec(cleaned);
+    if (!match) {
+      throw new DelayError(
+        `Invalid time string format: ${timeString}`,
+        DelayErrorCode.INVALID_TIME_STRING,
+        { timeString }
+      );
+    }
+    matches.push(match);
+    position = token.lastIndex;
+  }
 
   if (matches.length === 0) {
     throw new DelayError(
@@ -56,16 +73,8 @@ export function parseTimeString(timeString: string): number {
   let totalMs = 0;
 
   for (const match of matches) {
-    if (!match[1] || !match[2]) {
-      throw new DelayError(
-        `Invalid time string format: ${timeString}`,
-        DelayErrorCode.INVALID_TIME_STRING,
-        { timeString, match }
-      );
-    }
-
-    const value = parseFloat(match[1]);
-    const unitStr = match[2];
+    const value = parseFloat(match[1] ?? '');
+    const unitStr = match[2] ?? '';
 
     let unit: TimeUnit;
 
@@ -108,6 +117,14 @@ export function parseTimeString(timeString: string): number {
     }
 
     totalMs += convertToMs(value, unit);
+  }
+
+  if (!Number.isFinite(totalMs)) {
+    throw new DelayError(
+      `Time string is too large: ${timeString}`,
+      DelayErrorCode.INVALID_TIME_STRING,
+      { timeString }
+    );
   }
 
   return totalMs;

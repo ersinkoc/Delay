@@ -1,6 +1,7 @@
 import { BatchScheduler, BatchDelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { getHighResolutionTime } from '../utils/time.js';
 import { createBasicDelay } from './delay.js';
+import { validateDelay } from '../utils/validation.js';
 
 export function createBatchScheduler(options: BatchDelayOptions = {}): BatchScheduler {
   const { maxBatchSize = 100, batchWindow = 16 } = options; // 16ms ≈ 1 frame
@@ -92,6 +93,8 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
 }
 
 export async function preciseDelay(ms: number): Promise<void> {
+  validateDelay(ms);
+
   const startTime = getHighResolutionTime();
   let remaining = ms;
 

@@ -2,11 +2,11 @@ import { DelayError, DelayErrorCode } from '../types/index.js';
 
 export function nextFrame(): Promise<number> {
   if (typeof requestAnimationFrame === 'undefined') {
-    throw new DelayError(
+    return Promise.reject(new DelayError(
       'requestAnimationFrame is not available in this environment',
       DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
       { feature: 'requestAnimationFrame' }
-    );
+    ));
   }
 
   return new Promise<number>((resolve) => {
@@ -16,11 +16,11 @@ export function nextFrame(): Promise<number> {
 
 export function nextFrames(count: number): Promise<number> {
   if (count <= 0) {
-    throw new DelayError(
+    return Promise.reject(new DelayError(
       'Frame count must be positive',
       DelayErrorCode.INVALID_OPTIONS,
       { count }
-    );
+    ));
   }
 
   if (count === 1) {
@@ -93,11 +93,11 @@ export function idle(options: IdleRequestOptions = {}): Promise<IdleDeadline> {
 
 export function waitForDOMReady(): Promise<void> {
   if (typeof document === 'undefined') {
-    throw new DelayError(
+    return Promise.reject(new DelayError(
       'DOM is not available in this environment',
       DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
       { feature: 'document' }
-    );
+    ));
   }
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
@@ -116,11 +116,11 @@ export function waitForDOMReady(): Promise<void> {
 
 export function waitForWindowLoad(): Promise<void> {
   if (typeof window === 'undefined') {
-    throw new DelayError(
+    return Promise.reject(new DelayError(
       'Window is not available in this environment',
       DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
       { feature: 'window' }
-    );
+    ));
   }
 
   if (document.readyState === 'complete') {
@@ -139,11 +139,11 @@ export function waitForWindowLoad(): Promise<void> {
 
 export function waitForVisibilityChange(visible: boolean): Promise<void> {
   if (typeof document === 'undefined') {
-    throw new DelayError(
+    return Promise.reject(new DelayError(
       'Document is not available in this environment',
       DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
       { feature: 'document' }
-    );
+    ));
   }
 
   // Check current state

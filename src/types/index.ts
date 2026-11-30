@@ -1,8 +1,26 @@
 export interface DelayOptions {
+  /** Cancels the delay; it then rejects with a `DelayError` (`DELAY_CANCELLED`). */
   signal?: AbortSignal;
+  /** Called every `progressInterval` ms with the elapsed and total time. */
   onProgress?: ProgressCallback;
+  /** Interval between progress callbacks in ms (positive, default 100). */
   progressInterval?: number;
+  /**
+   * Node.js only: do not keep the process alive just for this timer
+   * (calls `timer.unref()`). Ignored in browsers. Default `false`.
+   */
+  unref?: boolean;
 }
+
+export interface TimeoutOptions {
+  /** Clears the timer; the timeout promise then rejects with `DELAY_CANCELLED`. */
+  signal?: AbortSignal;
+  /** Node.js only: do not keep the process alive just for this timer. */
+  unref?: boolean;
+}
+
+/** Signature of the core delay function that plugins can wrap. */
+export type DelayFunction = (ms: number, options?: DelayOptions) => Promise<void>;
 
 export type ProgressCallback = (elapsed: number, total: number) => void;
 
@@ -24,6 +42,8 @@ export interface RetryOptions {
 export interface RepeatOptions {
   onError?: (error: Error) => void;
   stopOnError?: boolean;
+  /** Node.js only: do not keep the process alive just for the repeat timer. */
+  unref?: boolean;
 }
 
 export interface RepeatController {
@@ -64,7 +84,14 @@ export interface TimeString {
 export interface DelayPlugin {
   name: string;
   version: string;
+  /** Called with the callable `delay` instance when the plugin is registered. */
   init?(delay: DelayInstance): void;
+  /**
+   * Wraps the core delay used by `delay(ms)`, `delay.ms/seconds/minutes/hours/days`,
+   * `delay.for`, `delay.random` and `delay.between`. Return a function that calls `next`.
+   */
+  wrap?(next: DelayFunction): DelayFunction;
+  /** Called when the plugin is unregistered (`delay.unuse(name)`). */
   destroy?(): void;
 }
 
@@ -86,14 +113,14 @@ export interface DelayInstance {
   precise(ms: number): Promise<void>;
   batch(options?: BatchDelayOptions): BatchScheduler;
   race<T>(promises: Promise<T>[], timeout: number, timeoutError?: Error): Promise<T>;
-  timeout(ms: number, error?: Error): Promise<never>;
+  timeout(ms: number, error?: Error, options?: TimeoutOptions): Promise<never>;
   minimum<T>(promise: Promise<T>, ms: number): Promise<T>;
-  throttle<T extends (...args: unknown[]) => unknown>(
+  throttle<T extends (...args: never[]) => unknown>(
     fn: T,
     ms: number,
     options?: ThrottleOptions
   ): T;
-  debounce<T extends (...args: unknown[]) => unknown>(
+  debounce<T extends (...args: never[]) => unknown>(
     fn: T,
     ms: number,
     options?: DebounceOptions
@@ -101,6 +128,7 @@ export interface DelayInstance {
   nextFrame(): Promise<number>;
   idle(options?: IdleRequestOptions): Promise<IdleDeadline>;
   use(plugin: DelayPlugin): void;
+  unuse(pluginName: string): void;
 }
 
 export interface BatchScheduler {

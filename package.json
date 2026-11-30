@@ -1,16 +1,22 @@
 {
   "name": "@oxog/delay",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "A comprehensive, zero-dependency delay/timeout utility library with advanced timing features",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
-  "types": "./dist/types/index.d.ts",
+  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js",
-      "types": "./dist/types/index.d.ts"
-    }
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -19,32 +25,21 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "npm run clean && npm run build:esm && npm run build:cjs && npm run build:types && npm run build:package-json",
+    "build": "npm run clean && npm run build:esm && npm run build:cjs && npm run build:package-json",
     "build:esm": "tsc --project tsconfig.esm.json",
     "build:cjs": "tsc --project tsconfig.cjs.json",
-    "build:types": "tsc --project tsconfig.types.json",
-    "build:package-json": "echo '{\"type\":\"module\"}' > dist/esm/package.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "build:package-json": "node -e \"const fs=require('fs');fs.writeFileSync('dist/esm/package.json','{\\\"type\\\":\\\"module\\\"}\\n');fs.writeFileSync('dist/cjs/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
     "clean": "rimraf dist",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "test:watch": "jest --watch",
-    "test:memory": "node --max-old-space-size=4096 node_modules/.bin/jest",
-    "test:ci": "jest --maxWorkers=2 --forceExit",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run build && npm run test:coverage",
+    "test:package": "node scripts/check-package.mjs",
+    "lint": "eslint src tests --max-warnings=0",
+    "lint:fix": "eslint src tests --fix",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
     "prepack": "npm run build",
-    "postpack": "echo \"✅ Package created successfully\"",
-    "prepare": "npm run build",
-    "version": "npm run build && npm run test:coverage && git add -A",
-    "postversion": "git push && git push --tags",
-    "publish:dry": "npm publish --dry-run",
-    "publish:beta": "npm version prerelease --preid=beta && npm publish --tag beta",
-    "publish:patch": "npm version patch && npm publish",
-    "publish:minor": "npm version minor && npm publish",
-    "publish:major": "npm version major && npm publish",
-    "release": "npm run publish:patch",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
     "example": "tsx",
     "benchmark": "node examples/advanced-usage/performance-benchmark.js",
     "demo": "npx http-server examples/browser-usage -p 8080 -o"
@@ -67,16 +62,16 @@
   ],
   "author": "Ersin Koç",
   "license": "MIT",
-  "homepage": "https://github.com/ersinkoc/delay#readme",
+  "homepage": "https://github.com/ersinkoc/Delay#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ersinkoc/delay.git"
+    "url": "git+https://github.com/ersinkoc/Delay.git"
   },
   "bugs": {
-    "url": "https://github.com/ersinkoc/delay/issues"
+    "url": "https://github.com/ersinkoc/Delay/issues"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18"
   },
   "publishConfig": {
     "access": "public"

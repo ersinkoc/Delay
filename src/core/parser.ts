@@ -1,13 +1,20 @@
 import { DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { parseTimeString, parseTimeUntil } from '../utils/time.js';
 import { createBasicDelay } from './delay.js';
+import { TimerId, createCancelledError, toPromise, unrefTimer } from '../utils/timer.js';
 
 export function forDelay(timeString: string, options?: DelayOptions): Promise<void> {
-  const ms = parseTimeString(timeString);
-  return createBasicDelay(ms, options);
+  return toPromise(() => createBasicDelay(parseTimeString(timeString), options));
 }
 
 export function untilDelay(
+  target: Date | string | (() => boolean),
+  options?: DelayOptions
+): Promise<void> {
+  return toPromise(() => untilDelayUnsafe(target, options));
+}
+
+function untilDelayUnsafe(
   target: Date | string | (() => boolean),
   options?: DelayOptions
 ): Promise<void> {
@@ -16,6 +23,13 @@ export function untilDelay(
   }
 
   if (target instanceof Date) {
+    if (Number.isNaN(target.getTime())) {
+      throw new DelayError(
+        'Invalid Date passed to delay.until()',
+        DelayErrorCode.INVALID_TIME,
+        { target: String(target) }
+      );
+    }
     const delay = target.getTime() - Date.now();
     if (delay < 0) {
       console.warn(`delay.until() target date is in the past by ${Math.abs(delay)}ms, resolving immediately`);
@@ -29,7 +43,6 @@ export function untilDelay(
     return createBasicDelay(ms, options);
   }
 
-  // BUG-003 FIX: Use DelayError instead of generic Error
   throw new DelayError(
     'Invalid target type for until delay',
     DelayErrorCode.INVALID_OPTIONS,
@@ -49,16 +62,15 @@ async function conditionalDelay(
   options: DelayOptions = {}
 ): Promise<void> {
   const checkInterval = 50; // Check every 50ms
-  const { signal } = options;
+  const { signal, unref = false } = options;
 
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
-      // BUG-004 FIX: Use DelayError instead of generic Error
-      reject(new DelayError('Delay was aborted', DelayErrorCode.CANCELLED));
+      reject(createCancelledError(signal));
       return;
     }
 
-    let timeoutId: NodeJS.Timeout | number | undefined;
+    let timeoutId: TimerId | undefined;
     let isSettled = false;
 
     const cleanup = (): void => {
@@ -79,8 +91,7 @@ async function conditionalDelay(
       if (signal?.aborted) {
         isSettled = true;
         cleanup();
-        // BUG-005 FIX: Use DelayError instead of generic Error
-        reject(new DelayError('Delay was cancelled', DelayErrorCode.CANCELLED));
+        reject(createCancelledError(signal));
         return;
       }
 
@@ -99,14 +110,16 @@ async function conditionalDelay(
       }
 
       timeoutId = setTimeout(check, checkInterval);
+      if (unref) {
+        unrefTimer(timeoutId);
+      }
     };
 
     const handleAbort = (): void => {
       if (!isSettled) {
         isSettled = true;
         cleanup();
-        // BUG-006 FIX: Use DelayError instead of generic Error
-        reject(new DelayError('Delay was cancelled', DelayErrorCode.CANCELLED));
+        reject(createCancelledError(signal));
       }
     };
 

@@ -1,7 +1,8 @@
 import { DelayError, DelayErrorCode } from '../types/index.js';
 
 export function addJitter(ms: number, jitter: number): number {
-  if (jitter < 0 || jitter > 1) {
+  // Written as a negated range check so NaN / non-numbers are rejected too.
+  if (typeof jitter !== 'number' || !(jitter >= 0 && jitter <= 1)) {
     throw new DelayError(
       `Jitter must be between 0 and 1, got ${jitter}`,
       DelayErrorCode.INVALID_OPTIONS,
@@ -15,6 +16,14 @@ export function addJitter(ms: number, jitter: number): number {
 }
 
 export function randomBetween(min: number, max: number): number {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    throw new DelayError(
+      `Values must be finite numbers. Min: ${min}, Max: ${max}`,
+      DelayErrorCode.INVALID_TIME,
+      { min, max }
+    );
+  }
+
   if (min > max) {
     throw new DelayError(
       `Minimum value (${min}) cannot be greater than maximum value (${max})`,

@@ -29,8 +29,8 @@ This project adheres to a code of conduct. By participating, you are expected to
 
 ### Prerequisites
 
-- Node.js 14.0.0 or higher
-- npm 6.0.0 or higher
+- Node.js 18 or higher
+- npm 9 or higher
 - Git
 
 ### Fork and Clone
@@ -263,26 +263,12 @@ We follow [Semantic Versioning](https://semver.org/):
 
 ### Release Steps
 
-1. Update version:
-   ```bash
-   npm version patch|minor|major
-   ```
-
-2. Update CHANGELOG.md
-
-3. Create release PR
-
-4. After merge, publish:
-   ```bash
-   npm publish
-   ```
-
-### Automated Releases
-
-Releases are automated via GitHub Actions when:
-- A release is created on GitHub
-- All CI checks pass
-- Version is updated in package.json
+1. Bump `version` in package.json (and `package-lock.json` via `npm install --package-lock-only`).
+2. Add a dated entry to CHANGELOG.md.
+3. Verify locally: `npm run prepublishOnly` (lint, typecheck, tests with coverage, build, packed-package check).
+4. Merge to `main`.
+5. Run the **Publish to npm** workflow (`.github/workflows/publish.yml`) manually with the version.
+   It publishes with npm trusted publishing (OIDC) and provenance; nothing is published from a local machine.
 
 ## Style Guidelines
 

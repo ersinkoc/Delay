@@ -1,6 +1,7 @@
 # Plugin Development Guide
 
-This guide explains how to create custom plugins for @oxog/delay.
+Plugins extend the shared `delay` instance. They can add properties to it,
+intercept plain delays, and clean up after themselves.
 
 ## Table of Contents
 
@@ -15,266 +16,143 @@ This guide explains how to create custom plugins for @oxog/delay.
 
 ## Plugin Architecture
 
-The @oxog/delay plugin system allows you to extend the library's functionality by:
+- `delay.use(plugin)` registers a plugin; `delay.unuse(name)` removes it.
+- `init(delay)` receives the callable `delay` function itself, so a plugin can
+  add properties (`delay.getMetrics = …`) or replace helper methods
+  (`delay.retry = …`).
+- `wrap(next)` intercepts the core delay used by `delay(ms)`,
+  `delay.ms/seconds/minutes/hours/days`, `delay.for`, `delay.random` and
+  `delay.between`. It receives the next function in the chain and returns a
+  replacement. The most recently registered plugin is the outermost wrapper.
+- `destroy()` runs on `delay.unuse(name)`; undo anything `init` added there.
 
-- Intercepting delay operations
-- Adding custom methods to the delay instance
-- Collecting metrics and analytics
-- Implementing custom logging
-- Extending error handling
-
-Plugins are registered with the main delay instance and can hook into the delay lifecycle.
+The `delay` callable itself cannot be replaced (it is the object your code
+imported), which is why interception goes through `wrap`.
 
 ## Creating a Basic Plugin
 
-Here's a minimal plugin that logs all delay operations:
-
 ```typescript
-import { DelayPlugin, DelayInstance } from '@oxog/delay';
+import delay, { DelayPlugin } from '@oxog/delay';
 
 export function createSimpleLoggingPlugin(): DelayPlugin {
   return {
     name: 'simple-logging',
     version: '1.0.0',
-    
-    init(delayInstance: DelayInstance) {
-      console.log('Simple logging plugin initialized');
-      
-      // Store original delay function
-      const originalDelay = delayInstance;
-      
-      // Wrap the delay function
-      const wrappedDelay = (ms: number, options?: any) => {
+    wrap(next) {
+      return async (ms, options) => {
         console.log(`Starting delay: ${ms}ms`);
         const start = Date.now();
-        
-        return originalDelay(ms, options).then(() => {
-          const actual = Date.now() - start;
-          console.log(`Delay completed: ${actual}ms (expected: ${ms}ms)`);
-        });
+        await next(ms, options);
+        console.log(`Delay completed: ${Date.now() - start}ms (expected: ${ms}ms)`);
       };
-      
-      // Copy all other methods
-      Object.setPrototypeOf(wrappedDelay, Object.getPrototypeOf(delayInstance));
-      Object.assign(wrappedDelay, delayInstance);
-      
-      // Return the wrapped instance
-      return wrappedDelay;
     },
-    
     destroy() {
       console.log('Simple logging plugin destroyed');
-    }
+    },
   };
 }
 
-// Usage
-import delay from '@oxog/delay';
 delay.use(createSimpleLoggingPlugin());
+await delay(100); // logs start and completion
+delay.unuse('simple-logging');
 ```
 
 ## Plugin Interface
 
 ```typescript
 interface DelayPlugin {
-  // Required: Unique plugin identifier
-  name: string;
-  
-  // Required: Plugin version (semver)
+  name: string;                                // Unique, non-empty
   version: string;
-  
-  // Optional: Plugin description
-  description?: string;
-  
-  // Optional: Plugin author
-  author?: string;
-  
-  // Optional: Plugin dependencies
-  dependencies?: string[];
-  
-  // Optional: Initialize plugin with delay instance
-  init?(delayInstance: DelayInstance): DelayInstance | void;
-  
-  // Optional: Cleanup when plugin is unregistered
+  init?(delay: DelayInstance): void;
+  wrap?(next: DelayFunction): DelayFunction;
   destroy?(): void;
-  
-  // Optional: Plugin configuration
-  config?: Record<string, any>;
 }
+
+type DelayFunction = (ms: number, options?: DelayOptions) => Promise<void>;
 ```
+
+A `wrap` function must return a promise; call `next(ms, options)` to run the
+actual delay (or a different duration, if that is the point of the plugin).
+Errors thrown synchronously by a wrapper are turned into rejections.
 
 ## Plugin Lifecycle
 
 ### 1. Registration
 
-Plugins are registered using `delay.use()`:
-
-```typescript
-delay.use(myPlugin);
-```
+`delay.use(plugin)` throws `DelayError` (`INVALID_OPTIONS`) if the plugin has no
+name or a plugin with the same name is already registered.
 
 ### 2. Initialization
 
-When registered, the plugin's `init()` method is called with the delay instance:
-
-```typescript
-init(delayInstance: DelayInstance): DelayInstance | void {
-  // Your initialization code here
-  
-  // Option 1: Modify the instance in place
-  delayInstance.customMethod = () => { /* ... */ };
-  
-  // Option 2: Return a wrapped instance
-  return wrapDelayInstance(delayInstance);
-}
-```
+`init(delay)` runs immediately during `use()`. If it throws, the plugin is
+removed again and the error propagates, so you can fix the problem and call
+`use()` again.
 
 ### 3. Operation
 
-The plugin can intercept and modify delay operations throughout the application lifecycle.
+From then on, every plain delay runs through the plugin's `wrap` hook.
 
 ### 4. Destruction
 
-When the plugin is unregistered or the application shuts down, the `destroy()` method is called:
-
-```typescript
-destroy() {
-  // Cleanup resources, timers, etc.
-}
-```
+`delay.unuse(name)` unregisters the plugin (its `wrap` stops applying at once)
+and then calls `destroy()`. If `destroy()` throws, the plugin is still removed
+and the error propagates.
 
 ## Built-in Plugins
 
+```typescript
+import delay, { createLoggingPlugin, createMetricsPlugin, createDebugPlugin } from '@oxog/delay';
+```
+
 ### Logging Plugin
 
-```typescript
-import { createLoggingPlugin } from '@oxog/delay/plugins';
-
-const loggingPlugin = createLoggingPlugin({
-  level: 'info',        // Log level: 'debug', 'info', 'warn', 'error'
-  prefix: '[delay]',    // Log prefix
-  timestamp: true,      // Include timestamps
-  colors: true         // Use colors in console
-});
-
-delay.use(loggingPlugin);
-```
+`createLoggingPlugin()` logs `[delay] Starting delay of <ms>ms` and
+`[delay] Delay completed in <actual>ms (target: <ms>ms)` via `console.log`.
 
 ### Metrics Plugin
 
-```typescript
-import { createMetricsPlugin } from '@oxog/delay/plugins';
-
-const metricsPlugin = createMetricsPlugin({
-  trackAccuracy: true,  // Track timing accuracy
-  trackMemory: true,    // Track memory usage
-  reportInterval: 5000  // Report metrics every 5 seconds
-});
-
-delay.use(metricsPlugin);
-
-// Access metrics
-const metrics = delay.getMetrics();
-console.log(metrics);
-```
+`createMetricsPlugin()` adds `delay.getMetrics()`, returning
+`{ totalDelays, totalTime, averageDelay, minDelay, maxDelay }`.
+`totalDelays` counts every started delay; `averageDelay` is over delays that
+completed. `delay.unuse('metrics')` removes `getMetrics` and resets the numbers.
 
 ### Debug Plugin
 
-```typescript
-import { createDebugPlugin } from '@oxog/delay/plugins';
-
-const debugPlugin = createDebugPlugin({
-  enabled: process.env.NODE_ENV === 'development',
-  logLevel: 'debug',
-  stackTrace: true
-});
-
-delay.use(debugPlugin);
-
-// Control debug mode
-delay.debug.enabled = true;
-delay.debug.log('Custom debug message');
-```
+`createDebugPlugin()` adds `delay.debug` with `isDebugMode`, `logLevel`,
+`setLogLevel(level)` and `log(level, message, data?)`. Removed on `unuse`.
 
 ## Advanced Plugin Examples
 
 ### Performance Monitoring Plugin
 
 ```typescript
-export function createPerformancePlugin(options = {}) {
-  const {
-    slowThreshold = 1000,
-    onSlowDelay = (actual, expected) => console.warn(`Slow delay: ${actual}ms (expected: ${expected}ms)`),
-    trackAllDelays = false
-  } = options;
-  
-  const metrics = {
-    totalDelays: 0,
-    slowDelays: 0,
-    averageAccuracy: 0,
-    delayHistory: []
-  };
-  
+import { DelayPlugin } from '@oxog/delay';
+
+export function createPerformancePlugin(thresholdMs = 50): DelayPlugin {
+  const slow: Array<{ target: number; actual: number }> = [];
+  let instance: Record<string, unknown> | undefined;
+
   return {
-    name: 'performance-monitor',
+    name: 'performance',
     version: '1.0.0',
-    description: 'Monitors delay performance and accuracy',
-    
-    init(delayInstance) {
-      const originalDelay = delayInstance;
-      
-      const monitoredDelay = (ms, options = {}) => {
-        const start = performance.now();
-        const expectedEnd = start + ms;
-        
-        return originalDelay(ms, {
-          ...options,
-          onProgress: (elapsed, total) => {
-            // Track progress if needed
-            if (options.onProgress) {
-              options.onProgress(elapsed, total);
-            }
-          }
-        }).then(() => {
-          const end = performance.now();
-          const actual = end - start;
-          const accuracy = Math.abs(actual - ms) / ms;
-          
-          // Update metrics
-          metrics.totalDelays++;
-          metrics.averageAccuracy = (metrics.averageAccuracy * (metrics.totalDelays - 1) + accuracy) / metrics.totalDelays;
-          
-          if (trackAllDelays) {
-            metrics.delayHistory.push({ expected: ms, actual, accuracy, timestamp: Date.now() });
-          }
-          
-          // Check for slow delays
-          if (actual > ms + slowThreshold) {
-            metrics.slowDelays++;
-            onSlowDelay(actual, ms);
-          }
-        });
-      };
-      
-      // Copy other methods
-      Object.setPrototypeOf(monitoredDelay, Object.getPrototypeOf(delayInstance));
-      Object.assign(monitoredDelay, delayInstance);
-      
-      // Add metrics access
-      monitoredDelay.getPerformanceMetrics = () => ({ ...metrics });
-      
-      return monitoredDelay;
+    init(delay) {
+      instance = delay as unknown as Record<string, unknown>;
+      instance['getSlowDelays'] = () => [...slow];
     },
-    
+    wrap(next) {
+      return async (ms, options) => {
+        const start = performance.now();
+        await next(ms, options);
+        const actual = performance.now() - start;
+        if (actual - ms > thresholdMs) {
+          slow.push({ target: ms, actual });
+        }
+      };
+    },
     destroy() {
-      // Clear metrics
-      Object.assign(metrics, {
-        totalDelays: 0,
-        slowDelays: 0,
-        averageAccuracy: 0,
-        delayHistory: []
-      });
-    }
+      if (instance) delete instance['getSlowDelays'];
+      slow.length = 0;
+    },
   };
 }
 ```
@@ -490,7 +368,7 @@ describe('SimpleLoggingPlugin', () => {
     delay.use(plugin);
     
     // Unregister plugin
-    delay.unregister('simple-logging');
+    delay.unuse('simple-logging');
     
     expect(consoleSpy).toHaveBeenCalledWith('Simple logging plugin destroyed');
   });
@@ -510,7 +388,7 @@ describe('Plugin Integration', () => {
     
     await delay(100);
     
-    const metrics = delay.getMetrics();
+    const metrics = (delay as any).getMetrics();
     expect(metrics.totalDelays).toBe(1);
   });
   
@@ -523,9 +401,10 @@ describe('Plugin Integration', () => {
       }
     };
     
-    expect(() => delay.use(faultyPlugin)).not.toThrow();
-    
-    // Delay should still work
+    // use() rethrows the init error and does not keep the plugin registered
+    expect(() => delay.use(faultyPlugin)).toThrow('Plugin initialization failed');
+
+    // Delay still works
     await expect(delay(100)).resolves.toBeUndefined();
   });
 });

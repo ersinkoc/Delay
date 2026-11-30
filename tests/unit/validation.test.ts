@@ -1,3 +1,4 @@
+import { getError } from '../helpers/get-error';
 import { 
   validateDelay, 
   validateRetryOptions, 
@@ -36,38 +37,32 @@ describe('Validation Utilities', () => {
       expect(() => validateDelay(-0.1)).toThrow(DelayError);
     });
 
-    it('should throw DelayError with correct error codes', () => {
-      try {
-        validateDelay('100' as any);
-      } catch (error) {
+    it('should throw DelayError with correct error codes', async () => {
+      {
+        const error = await getError(() => validateDelay('100' as any));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_TIME);
         expect((error as DelayError).message).toContain('must be a number');
       }
 
-      try {
-        validateDelay(Infinity);
-      } catch (error) {
+      {
+        const error = await getError(() => validateDelay(Infinity));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_TIME);
         expect((error as DelayError).message).toContain('finite number');
       }
 
-      try {
-        validateDelay(-100);
-      } catch (error) {
+      {
+        const error = await getError(() => validateDelay(-100));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.NEGATIVE_DELAY);
         expect((error as DelayError).message).toContain('cannot be negative');
       }
     });
 
-    it('should include details in error', () => {
-      try {
-        validateDelay(-100);
-      } catch (error) {
-        expect((error as DelayError).details).toEqual({ value: -100 });
-      }
+    it('should include details in error', async () => {
+      const error = await getError(() => validateDelay(-100));
+      expect((error as DelayError).details).toEqual({ value: -100 });
     });
   });
 
@@ -178,26 +173,23 @@ describe('Validation Utilities', () => {
       })).not.toThrow();
     });
 
-    it('should throw errors with correct codes and details', () => {
-      try {
-        validateRetryOptions({ attempts: -1, delay: 1000 });
-      } catch (error) {
+    it('should throw errors with correct codes and details', async () => {
+      {
+        const error = await getError(() => validateRetryOptions({ attempts: -1, delay: 1000 }));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
         expect((error as DelayError).details).toEqual({ attempts: -1 });
       }
 
-      try {
-        validateRetryOptions({ attempts: 3, delay: -1000 });
-      } catch (error) {
+      {
+        const error = await getError(() => validateRetryOptions({ attempts: 3, delay: -1000 }));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.NEGATIVE_DELAY);
         expect((error as DelayError).details).toEqual({ delay: -1000 });
       }
 
-      try {
-        validateRetryOptions({ attempts: 3, delay: 1000, backoff: 'invalid' as any });
-      } catch (error) {
+      {
+        const error = await getError(() => validateRetryOptions({ attempts: 3, delay: 1000, backoff: 'invalid' as any }));
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
         expect((error as DelayError).details).toEqual({ backoff: 'invalid' });
@@ -223,30 +215,25 @@ describe('Validation Utilities', () => {
       expect(() => validateFunction(true, 'test')).toThrow(DelayError);
     });
 
-    it('should throw DelayError with correct details', () => {
+    it('should throw DelayError with correct details', async () => {
       const invalidValue = 'not a function';
       const name = 'test function';
       
-      try {
-        validateFunction(invalidValue, name);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).message).toContain(`${name} must be a function`);
-        expect((error as DelayError).details).toEqual({ fn: invalidValue, name });
-      }
+      const error = await getError(() => validateFunction(invalidValue, name));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).message).toContain(`${name} must be a function`);
+      expect((error as DelayError).details).toEqual({ fn: invalidValue, name });
     });
 
-    it('should handle different function names in error messages', () => {
-      try {
-        validateFunction(123, 'retry callback');
-      } catch (error) {
+    it('should handle different function names in error messages', async () => {
+      {
+        const error = await getError(() => validateFunction(123, 'retry callback'));
         expect((error as DelayError).message).toContain('retry callback must be a function');
       }
 
-      try {
-        validateFunction({}, 'progress handler');
-      } catch (error) {
+      {
+        const error = await getError(() => validateFunction({}, 'progress handler'));
         expect((error as DelayError).message).toContain('progress handler must be a function');
       }
     });

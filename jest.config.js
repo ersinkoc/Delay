@@ -6,6 +6,7 @@ module.exports = {
   transform: {
     '^.+\\.ts$': ['ts-jest', {
       useESM: true,
+      tsconfig: 'tsconfig.test.json',
     }],
   },
   moduleNameMapper: {
@@ -17,18 +18,17 @@ module.exports = {
     '!src/**/*.d.ts',
     '!src/**/*.test.ts',
   ],
+  // Enforced by `npm run test:coverage`; keep at or above the measured baseline.
   coverageThreshold: {
     global: {
-      branches: 80,
-      functions: 80,
-      lines: 80,
-      statements: 80,
+      branches: 89,
+      functions: 94,
+      lines: 95,
+      statements: 95,
     },
   },
   coverageReporters: ['text', 'lcov', 'html'],
   testTimeout: 10000,
   maxWorkers: 2,
   workerIdleMemoryLimit: '512MB',
-  detectOpenHandles: false,
-  forceExit: true,
 };

@@ -13,10 +13,12 @@ import {
   DelayScheduler,
   createDriftCompensatedTimer
 } from '../../src/core/scheduler';
+import * as delayModule from '../../src/core/delay';
+import * as timeModule from '../../src/utils/time';
 
 // Get the mocked functions
-const { createBasicDelay } = require('../../src/core/delay');
-const { getHighResolutionTime } = require('../../src/utils/time');
+const createBasicDelay = delayModule.createBasicDelay as jest.Mock;
+const getHighResolutionTime = timeModule.getHighResolutionTime as jest.Mock;
 
 describe('Scheduler', () => {
   beforeEach(() => {

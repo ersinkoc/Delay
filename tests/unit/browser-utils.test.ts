@@ -1,3 +1,4 @@
+import { getError } from '../helpers/get-error';
 import {
   nextFrame,
   nextFrames,
@@ -73,23 +74,20 @@ describe('Browser Utilities', () => {
       expect(mockRequestAnimationFrame).toHaveBeenCalledWith(expect.any(Function));
     });
 
-    it('should throw error when requestAnimationFrame is not available', () => {
+    it('should throw error when requestAnimationFrame is not available', async () => {
       delete (global as any).requestAnimationFrame;
 
-      expect(() => nextFrame()).toThrow(DelayError);
-      expect(() => nextFrame()).toThrow('requestAnimationFrame is not available');
+      await expect(nextFrame()).rejects.toThrow(DelayError);
+      await expect(nextFrame()).rejects.toThrow('requestAnimationFrame is not available');
     });
 
-    it('should throw error with correct error code', () => {
+    it('should throw error with correct error code', async () => {
       delete (global as any).requestAnimationFrame;
 
-      try {
-        nextFrame();
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.UNSUPPORTED_ENVIRONMENT);
-        expect((error as DelayError).details).toEqual({ feature: 'requestAnimationFrame' });
-      }
+      const error = await getError(() => nextFrame());
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.UNSUPPORTED_ENVIRONMENT);
+      expect((error as DelayError).details).toEqual({ feature: 'requestAnimationFrame' });
     });
   });
 
@@ -119,20 +117,17 @@ describe('Browser Utilities', () => {
       expect(mockRequestAnimationFrame).toHaveBeenCalledTimes(1);
     });
 
-    it('should throw error for invalid frame count', () => {
-      expect(() => nextFrames(0)).toThrow(DelayError);
-      expect(() => nextFrames(-1)).toThrow(DelayError);
-      expect(() => nextFrames(-5)).toThrow(DelayError);
+    it('should throw error for invalid frame count', async () => {
+      await expect(nextFrames(0)).rejects.toThrow(DelayError);
+      await expect(nextFrames(-1)).rejects.toThrow(DelayError);
+      await expect(nextFrames(-5)).rejects.toThrow(DelayError);
     });
 
-    it('should throw error with correct details for invalid count', () => {
-      try {
-        nextFrames(-1);
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
-        expect((error as DelayError).details).toEqual({ count: -1 });
-      }
+    it('should throw error with correct details for invalid count', async () => {
+      const error = await getError(() => nextFrames(-1));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+      expect((error as DelayError).details).toEqual({ count: -1 });
     });
   });
 
@@ -224,11 +219,11 @@ describe('Browser Utilities', () => {
       expect(mockDocument.removeEventListener).toHaveBeenCalledWith('DOMContentLoaded', expect.any(Function));
     });
 
-    it('should throw error when document is not available', () => {
+    it('should throw error when document is not available', async () => {
       delete (global as any).document;
 
-      expect(() => waitForDOMReady()).toThrow(DelayError);
-      expect(() => waitForDOMReady()).toThrow('DOM is not available');
+      await expect(waitForDOMReady()).rejects.toThrow(DelayError);
+      await expect(waitForDOMReady()).rejects.toThrow('DOM is not available');
     });
   });
 
@@ -257,11 +252,11 @@ describe('Browser Utilities', () => {
       expect(mockWindow.removeEventListener).toHaveBeenCalledWith('load', expect.any(Function));
     });
 
-    it('should throw error when window is not available', () => {
+    it('should throw error when window is not available', async () => {
       delete (global as any).window;
 
-      expect(() => waitForWindowLoad()).toThrow(DelayError);
-      expect(() => waitForWindowLoad()).toThrow('Window is not available');
+      await expect(waitForWindowLoad()).rejects.toThrow(DelayError);
+      await expect(waitForWindowLoad()).rejects.toThrow('Window is not available');
     });
   });
 
@@ -295,7 +290,7 @@ describe('Browser Utilities', () => {
 
     it('should continue listening until target visibility is reached', async () => {
       mockDocument.hidden = true;
-      let eventHandler: Function | undefined;
+      let eventHandler: ((...args: unknown[]) => void) | undefined;
       
       mockDocument.addEventListener.mockImplementation((event, handler) => {
         if (event === 'visibilitychange') {
@@ -319,11 +314,11 @@ describe('Browser Utilities', () => {
       expect(result).toBeUndefined();
     });
 
-    it('should throw error when document is not available', () => {
+    it('should throw error when document is not available', async () => {
       delete (global as any).document;
 
-      expect(() => waitForVisibilityChange(true)).toThrow(DelayError);
-      expect(() => waitForVisibilityChange(true)).toThrow('Document is not available');
+      await expect(waitForVisibilityChange(true)).rejects.toThrow(DelayError);
+      await expect(waitForVisibilityChange(true)).rejects.toThrow('Document is not available');
     });
   });
 
