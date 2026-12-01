@@ -1,4 +1,4 @@
-import { CancellableDelay, DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import { type CancellableDelay, type DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { createBasicDelay } from './delay.js';
 
 export function createCancellableDelay<T = void>(

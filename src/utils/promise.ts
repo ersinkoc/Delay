@@ -1,7 +1,7 @@
-import { DelayError, DelayErrorCode, TimeoutOptions } from '../types/index.js';
+import { DelayError, DelayErrorCode, type TimeoutOptions } from '../types/index.js';
 import { createBasicDelay } from '../core/delay.js';
 import { validateDelay } from './validation.js';
-import { TimerHandle, createCancelledError, setLongTimeout } from './timer.js';
+import { type TimerHandle, createCancelledError, setLongTimeout } from './timer.js';
 
 export async function raceWithTimeout<T>(
   promises: Promise<T>[],
@@ -127,7 +127,7 @@ export async function raceArray<T>(
   // If not fail-fast, wait for the first successful result
   return new Promise<T>((resolve, reject) => {
     let rejectionCount = 0;
-    const errors: Error[] = new Array(racePromises.length);
+    const errors = new Array<unknown>(racePromises.length);
     let isSettled = false;
 
     racePromises.forEach((promise, index) => {
@@ -201,7 +201,7 @@ export async function parallel<T>(
     return Promise.all(factories.map(factory => factory()));
   }
 
-  const results: T[] = new Array(factories.length);
+  const results = new Array<T>(factories.length);
   let index = 0;
 
   const worker = async (): Promise<void> => {

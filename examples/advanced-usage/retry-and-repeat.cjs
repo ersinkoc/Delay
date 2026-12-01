@@ -1,6 +1,6 @@
 /**
  * Advanced delay usage examples - Retry and Repeat
- * Run with: node examples/advanced-usage/retry-and-repeat.js
+ * Run with: node examples/advanced-usage/retry-and-repeat.cjs
  */
 
 const delay = require('@oxog/delay').default;

@@ -1,21 +1,22 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createCancellableDelay, CancellationToken } from '../../src/core/cancellable';
 import { DelayError } from '../../src/types/index.js';
 
 describe('Cancellable Delays', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('createCancellableDelay', () => {
     it('should resolve normally when not cancelled', async () => {
       const delay = createCancellableDelay(1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       await expect(delay).resolves.toBeUndefined();
       expect(delay.isCancelled()).toBe(false);
     });
@@ -23,7 +24,7 @@ describe('Cancellable Delays', () => {
     it('should cancel and reject when cancel() is called', async () => {
       const delay = createCancellableDelay(1000);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       delay.cancel();
       
       await expect(delay).rejects.toThrow(DelayError);
@@ -44,7 +45,7 @@ describe('Cancellable Delays', () => {
     it('should treat cancel() after resolution as a no-op', async () => {
       const delay = createCancellableDelay(100);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await delay;
       
       expect(delay.isCancelled()).toBe(false);
@@ -75,13 +76,13 @@ describe('Cancellable Delays', () => {
     });
 
     it('should work with progress callbacks', async () => {
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const delay = createCancellableDelay(1000, { 
         onProgress, 
         progressInterval: 100 
       });
       
-      jest.advanceTimersByTime(300);
+      vi.advanceTimersByTime(300);
       expect(onProgress).toHaveBeenCalled();
       
       delay.cancel();
@@ -103,7 +104,7 @@ describe('Cancellable Delays', () => {
 
     it('should call onCancel callbacks immediately if already cancelled', () => {
       const token = new CancellationToken();
-      const callback = jest.fn();
+      const callback = vi.fn();
       
       token.cancel();
       token.onCancel(callback);
@@ -113,8 +114,8 @@ describe('Cancellable Delays', () => {
 
     it('should call onCancel callbacks when cancelled', () => {
       const token = new CancellationToken();
-      const callback1 = jest.fn();
-      const callback2 = jest.fn();
+      const callback1 = vi.fn();
+      const callback2 = vi.fn();
       
       token.onCancel(callback1);
       token.onCancel(callback2);
@@ -130,7 +131,7 @@ describe('Cancellable Delays', () => {
 
     it('should handle callback errors gracefully', () => {
       const token = new CancellationToken();
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       
       token.onCancel(() => { throw new Error('Callback error'); });
       token.onCancel(() => { /* This should still be called */ });
@@ -154,7 +155,7 @@ describe('Cancellable Delays', () => {
 
     it('should not call callbacks multiple times', () => {
       const token = new CancellationToken();
-      const callback = jest.fn();
+      const callback = vi.fn();
       
       token.onCancel(callback);
       token.cancel();
@@ -170,7 +171,7 @@ describe('Cancellable Delays', () => {
       delay.cancel();
       
       // Advance timer to trigger the setTimeout(0)
-      jest.advanceTimersByTime(0);
+      vi.advanceTimersByTime(0);
       
       await expect(delay).rejects.toThrow(DelayError);
       expect(delay.isCancelled()).toBe(true);
@@ -192,7 +193,7 @@ describe('Cancellable Delays', () => {
       
       const combined = Promise.all([delay1, delay2]);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       delay2.cancel();
       
       await expect(combined).rejects.toThrow(DelayError);
@@ -204,7 +205,7 @@ describe('Cancellable Delays', () => {
       
       const combined = Promise.race([delay1, delay2]);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(combined).resolves.toBeUndefined();
       expect(delay1.isCancelled()).toBe(false);

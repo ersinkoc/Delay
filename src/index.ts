@@ -1,17 +1,17 @@
 import {
-  DelayInstance,
-  DelayOptions,
-  CancellableDelay,
-  RetryOptions,
-  RepeatController,
-  RepeatOptions,
-  RandomDelayOptions,
-  BatchDelayOptions,
-  ThrottleOptions,
-  DebounceOptions,
-  DelayPlugin,
-  BatchScheduler,
-  TimeoutOptions,
+  type DelayInstance,
+  type DelayOptions,
+  type CancellableDelay,
+  type RetryOptions,
+  type RepeatController,
+  type RepeatOptions,
+  type RandomDelayOptions,
+  type BatchDelayOptions,
+  type ThrottleOptions,
+  type DebounceOptions,
+  type DelayPlugin,
+  type BatchScheduler,
+  type TimeoutOptions,
 } from './types/index.js';
 
 import { createCancellableDelay } from './core/cancellable.js';
@@ -96,10 +96,10 @@ function createDelayInstance(): DelayInstance {
     unuse: (pluginName: string): void => pluginManager.unregister(pluginName),
   };
 
-  const delay = Object.assign(
+  const delay: DelayInstance = Object.assign(
     (ms: number, options?: DelayOptions): Promise<void> => run(ms, options),
     methods
-  ) as DelayInstance;
+  );
 
   pluginManager.setDelayInstance(delay);
   return delay;

@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getError } from '../helpers/get-error';
 import { createBasicDelay } from '../../src/core/delay.js';
 import delay from '../../src/index';
@@ -6,22 +7,22 @@ import { DelayError, DelayErrorCode } from '../../src/types/index.js';
 
 describe('Core Delay Functionality', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('createBasicDelay', () => {
     it('should resolve after specified milliseconds', async () => {
       const promise = createBasicDelay(1000);
       
-      jest.advanceTimersByTime(999);
+      vi.advanceTimersByTime(999);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -29,7 +30,7 @@ describe('Core Delay Functionality', () => {
       const promise = createBasicDelay(0);
       
       // Allow any immediate promises to resolve
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       
       await expect(promise).resolves.toBeUndefined();
     });
@@ -53,7 +54,7 @@ describe('Core Delay Functionality', () => {
       const controller = new AbortController();
       const promise = createBasicDelay(1000, { signal: controller.signal });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       controller.abort();
       
       await expect(promise).rejects.toThrow(DelayError);
@@ -69,7 +70,7 @@ describe('Core Delay Functionality', () => {
     });
 
     it('should call progress callback during delay', async () => {
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const promise = createBasicDelay(1000, { 
         onProgress, 
         progressInterval: 100 
@@ -79,13 +80,13 @@ describe('Core Delay Functionality', () => {
       expect(onProgress).toHaveBeenCalledTimes(1);
       expect(onProgress).toHaveBeenCalledWith(expect.any(Number), 1000);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(onProgress).toHaveBeenCalledTimes(2);
       
-      jest.advanceTimersByTime(300);
+      vi.advanceTimersByTime(300);
       expect(onProgress).toHaveBeenCalledTimes(5); // Initial + 100 + 200 + 300 + 400
       
-      jest.advanceTimersByTime(600);
+      vi.advanceTimersByTime(600);
       await promise;
       
       // Should have been called for: initial, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000
@@ -93,13 +94,13 @@ describe('Core Delay Functionality', () => {
     });
 
     it('should not call progress callback for short delays', async () => {
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const promise = createBasicDelay(50, { 
         onProgress, 
         progressInterval: 100 
       });
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       await promise;
       
       expect(onProgress).not.toHaveBeenCalled();
@@ -110,20 +111,20 @@ describe('Core Delay Functionality', () => {
     it('should convert seconds to milliseconds', async () => {
       const promise = delay.seconds(2);
       
-      jest.advanceTimersByTime(1999);
+      vi.advanceTimersByTime(1999);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should handle fractional seconds', async () => {
       const promise = delay.seconds(1.5);
       
-      jest.advanceTimersByTime(1499);
+      vi.advanceTimersByTime(1499);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -131,7 +132,7 @@ describe('Core Delay Functionality', () => {
       const controller = new AbortController();
       const promise = delay.seconds(1, { signal: controller.signal });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       controller.abort();
       
       await expect(promise).rejects.toThrow(DelayError);

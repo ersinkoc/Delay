@@ -1,3 +1,4 @@
+import { describe, it, expect, vi } from 'vitest';
 import { getError } from '../helpers/get-error';
 /**
  * Regression tests for specific bug fixes
@@ -112,61 +113,61 @@ describe('Bug Fix Regression Tests', () => {
 
   describe('BUG-002: debounce maxWait timeout calculation', () => {
     it('should invoke function at maxWait interval even with continuous calls', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = debounce(fn, 100, { maxWait: 200 });
 
       // Call repeatedly every 50ms
       debounced(); // t=0
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
 
       debounced(); // t=50
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
 
       debounced(); // t=100
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
 
       debounced(); // t=150
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
 
       // At t=200, maxWait should trigger (BUG-002 fix ensures this works correctly)
-      jest.advanceTimersByTime(50); // t=200
+      vi.advanceTimersByTime(50); // t=200
 
       expect(fn).toHaveBeenCalledTimes(1);
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should calculate remaining maxWait time correctly', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
 
-      const fn = jest.fn();
+      const fn = vi.fn();
 
       const debounced = debounce(fn, 100, { maxWait: 150, leading: false, trailing: true });
 
       debounced(); // Start
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
 
       debounced(); // Continue calling
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
 
       debounced();
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
 
       // Should trigger at maxWait (150ms from first call)
-      jest.advanceTimersByTime(120); // Total: 150ms
+      vi.advanceTimersByTime(120); // Total: 150ms
 
       expect(fn).toHaveBeenCalledTimes(1);
 
       // Continue calling
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
       debounced();
-      jest.advanceTimersByTime(100); // Let it settle
+      vi.advanceTimersByTime(100); // Let it settle
 
       expect(fn).toHaveBeenCalledTimes(2);
 
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
   });
 
@@ -178,7 +179,7 @@ describe('Bug Fix Regression Tests', () => {
 
       // Just verify the delay methods work correctly
       expect(() => {
-        delay(100);
+        void delay(100);
       }).not.toThrow();
     });
   });

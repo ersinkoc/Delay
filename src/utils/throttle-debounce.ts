@@ -1,4 +1,4 @@
-import { ThrottleOptions, DebounceOptions } from '../types/index.js';
+import { type ThrottleOptions, type DebounceOptions } from '../types/index.js';
 
 export function throttle<T extends (...args: never[]) => unknown>(
   fn: T,

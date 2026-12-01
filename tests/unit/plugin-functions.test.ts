@@ -1,54 +1,55 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import {
   createDebugPlugin
 } from '../../src/plugins/plugin-manager';
-import { DelayInstance } from '../../src/types/index';
+import { type DelayInstance } from '../../src/types/index';
 
 describe('Plugin Functions', () => {
   let mockDelayInstance: DelayInstance;
-  let consoleLogSpy: jest.SpyInstance;
-  let consoleInfoSpy: jest.SpyInstance;
-  let consoleWarnSpy: jest.SpyInstance;
-  let consoleErrorSpy: jest.SpyInstance;
-  let consoleDebugSpy: jest.SpyInstance;
+  let consoleLogSpy: MockInstance;
+  let consoleInfoSpy: MockInstance;
+  let consoleWarnSpy: MockInstance;
+  let consoleErrorSpy: MockInstance;
+  let consoleDebugSpy: MockInstance;
 
   beforeEach(() => {
 
     // Create spies
-    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation();
-    consoleInfoSpy = jest.spyOn(console, 'info').mockImplementation();
-    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
-    consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-    consoleDebugSpy = jest.spyOn(console, 'debug').mockImplementation();
+    consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    consoleInfoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleDebugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
 
     // Create a mock delay function
-    const mockDelayFunction = jest.fn().mockResolvedValue(undefined);
+    const mockDelayFunction = vi.fn().mockResolvedValue(undefined);
     
     // Create mock delay instance with all required methods
     mockDelayInstance = Object.assign(mockDelayFunction, {
-      ms: jest.fn(),
-      seconds: jest.fn(),
-      minutes: jest.fn(),
-      hours: jest.fn(),
-      days: jest.fn(),
-      for: jest.fn(),
-      until: jest.fn(),
-      while: jest.fn(),
-      cancellable: jest.fn(),
-      retry: jest.fn(),
-      repeat: jest.fn(),
-      random: jest.fn(),
-      between: jest.fn(),
-      precise: jest.fn(),
-      batch: jest.fn(),
-      race: jest.fn(),
-      timeout: jest.fn(),
-      minimum: jest.fn(),
-      throttle: jest.fn(),
-      debounce: jest.fn(),
-      nextFrame: jest.fn(),
-      idle: jest.fn(),
-      use: jest.fn(),
-      bind: jest.fn(() => mockDelayFunction)
+      ms: vi.fn(),
+      seconds: vi.fn(),
+      minutes: vi.fn(),
+      hours: vi.fn(),
+      days: vi.fn(),
+      for: vi.fn(),
+      until: vi.fn(),
+      while: vi.fn(),
+      cancellable: vi.fn(),
+      retry: vi.fn(),
+      repeat: vi.fn(),
+      random: vi.fn(),
+      between: vi.fn(),
+      precise: vi.fn(),
+      batch: vi.fn(),
+      race: vi.fn(),
+      timeout: vi.fn(),
+      minimum: vi.fn(),
+      throttle: vi.fn(),
+      debounce: vi.fn(),
+      nextFrame: vi.fn(),
+      idle: vi.fn(),
+      use: vi.fn(),
+      bind: vi.fn(() => mockDelayFunction)
     }) as any;
   });
 

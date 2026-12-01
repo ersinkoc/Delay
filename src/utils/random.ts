@@ -61,7 +61,7 @@ export function calculateBackoffDelay(
       break;
     default:
       throw new DelayError(
-        `Unknown backoff strategy: ${strategy}`,
+        `Unknown backoff strategy: ${strategy as string}`,
         DelayErrorCode.INVALID_OPTIONS,
         { strategy }
       );

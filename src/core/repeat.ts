@@ -1,6 +1,6 @@
-import { RepeatController, RepeatOptions } from '../types/index.js';
+import { type RepeatController, type RepeatOptions } from '../types/index.js';
 import { validateFunction, validateDelay } from '../utils/validation.js';
-import { TimerHandle, setLongTimeout } from '../utils/timer.js';
+import { type TimerHandle, setLongTimeout } from '../utils/timer.js';
 
 export function createRepeatDelay<T>(
   fn: () => T | Promise<T>,
@@ -124,7 +124,8 @@ export function createIntervalDelay<T>(
     }
   };
 
-  intervalId = setInterval(wrappedFn, interval);
+  // wrappedFn handles its own errors, so the returned promise never rejects.
+  intervalId = setInterval(() => void wrappedFn(), interval);
 
   return {
     stop(): void {

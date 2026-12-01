@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 /**
  * Regression tests for the 1.1.0 hardening pass. Each block pins a defect that
  * was reproducible against the published 1.0.3 build (and the unreleased source).
@@ -16,8 +17,8 @@ import delay, {
   randomBetween,
   retryDelay,
   createRepeatDelay,
-  DelayPlugin,
-  DelayInstance,
+  type DelayPlugin,
+  type DelayInstance,
 } from '../../src/index';
 import { MAX_TIMEOUT_MS, setLongTimeout } from '../../src/utils/timer';
 import { createTimeoutPromise, raceWithTimeout } from '../../src/utils/promise';
@@ -27,50 +28,50 @@ import { promiseState } from '../helpers/promise-state';
 const flushMacrotask = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 
 describe('timers longer than the 32-bit setTimeout limit', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('setLongTimeout chains timers instead of firing early', () => {
-    const fn = jest.fn();
+    const fn = vi.fn();
     setLongTimeout(fn, MAX_TIMEOUT_MS * 2 + 10);
-    jest.advanceTimersByTime(MAX_TIMEOUT_MS * 2 + 9);
+    vi.advanceTimersByTime(MAX_TIMEOUT_MS * 2 + 9);
     expect(fn).not.toHaveBeenCalled();
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(fn).toHaveBeenCalledTimes(1);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('setLongTimeout can be cleared while waiting on a later chunk', () => {
-    const fn = jest.fn();
+    const fn = vi.fn();
     const handle = setLongTimeout(fn, MAX_TIMEOUT_MS + 1000);
-    jest.advanceTimersByTime(MAX_TIMEOUT_MS + 1);
+    vi.advanceTimersByTime(MAX_TIMEOUT_MS + 1);
     handle.clear();
     handle.clear();
-    jest.advanceTimersByTime(MAX_TIMEOUT_MS);
+    vi.advanceTimersByTime(MAX_TIMEOUT_MS);
     expect(fn).not.toHaveBeenCalled();
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('delay(2^31) resolves only after the full duration', async () => {
     const promise = createBasicDelay(2 ** 31);
-    jest.advanceTimersByTime(MAX_TIMEOUT_MS);
+    vi.advanceTimersByTime(MAX_TIMEOUT_MS);
     expect(await promiseState(promise)).toBe('pending');
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(await promiseState(promise)).toBe('resolved');
   });
 
   it('delay.days(30) does not resolve after a few milliseconds', async () => {
     const promise = delay.days(30);
-    jest.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(1000);
     expect(await promiseState(promise)).toBe('pending');
-    jest.advanceTimersByTime(30 * 24 * 60 * 60 * 1000);
+    vi.advanceTimersByTime(30 * 24 * 60 * 60 * 1000);
     expect(await promiseState(promise)).toBe('resolved');
   });
 
   it('delay.until(date a month away) waits for the date', async () => {
-    jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const promise = delay.until(new Date('2026-02-01T00:00:00Z'));
-    jest.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(60_000);
     expect(await promiseState(promise)).toBe('pending');
   });
 
@@ -78,29 +79,29 @@ describe('timers longer than the 32-bit setTimeout limit', () => {
     const never = new Promise<string>(() => undefined);
     const promise = raceWithTimeout([never], 2 ** 31);
     await Promise.resolve();
-    jest.advanceTimersByTime(10);
+    vi.advanceTimersByTime(10);
     expect(await promiseState(promise)).toBe('pending');
   });
 
   it('timeout() with a long duration does not reject immediately', async () => {
     const promise = createTimeoutPromise(2 ** 31);
     promise.catch(() => undefined);
-    jest.advanceTimersByTime(10);
+    vi.advanceTimersByTime(10);
     expect(await promiseState(promise)).toBe('pending');
-    jest.advanceTimersByTime(2 ** 31);
+    vi.advanceTimersByTime(2 ** 31);
     expect(await promiseState(promise)).toBe('rejected');
   });
 
   it('repeat() with an interval above the limit does not spin every 1ms', async () => {
-    const fn = jest.fn();
+    const fn = vi.fn();
     const controller = createRepeatDelay(fn, 2 ** 31);
     await Promise.resolve();
     expect(fn).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await Promise.resolve();
     expect(fn).toHaveBeenCalledTimes(1);
     controller.stop();
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -141,8 +142,8 @@ describe('promise-returning APIs reject instead of throwing synchronously', () =
 });
 
 describe('cancellation and timer cleanup', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   const countListeners = (signal: AbortSignal): { readonly count: number } => {
     const state = { count: 0 };
@@ -164,7 +165,7 @@ describe('cancellation and timer cleanup', () => {
     const listeners = countListeners(controller.signal);
     for (let i = 0; i < 3; i++) {
       const promise = delay(ms, { signal: controller.signal });
-      jest.advanceTimersByTime(ms);
+      vi.advanceTimersByTime(ms);
       await promise;
     }
     expect(listeners.count).toBe(0);
@@ -186,16 +187,16 @@ describe('cancellation and timer cleanup', () => {
       expect((error as DelayError).message).toBe('Delay was cancelled');
       expect((error as DelayError).details).toEqual({ reason: 'stop' });
     }
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('clears the main timer and the progress interval on abort', async () => {
     const controller = new AbortController();
     const promise = delay(1000, { signal: controller.signal, onProgress: () => undefined });
-    expect(jest.getTimerCount()).toBe(2);
+    expect(vi.getTimerCount()).toBe(2);
     controller.abort();
     await expect(promise).rejects.toThrow('Delay was cancelled');
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a throwing onProgress rejects the delay and leaks no timers', async () => {
@@ -208,10 +209,10 @@ describe('cancellation and timer cleanup', () => {
         if (calls === 2) throw boom;
       },
     });
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await expect(promise).rejects.toBe(boom);
-    expect(jest.getTimerCount()).toBe(0);
-    jest.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(1000);
     expect(calls).toBe(2);
   });
 
@@ -220,12 +221,12 @@ describe('cancellation and timer cleanup', () => {
       onProgress: () => { throw new Error('first call'); },
     });
     await expect(promise).rejects.toThrow('first call');
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('cancel() after the delay resolved does not mark it cancelled', async () => {
     const cancellable = createCancellableDelay(10);
-    jest.advanceTimersByTime(10);
+    vi.advanceTimersByTime(10);
     await cancellable;
     cancellable.cancel();
     expect(cancellable.isCancelled()).toBe(false);
@@ -237,16 +238,16 @@ describe('cancellation and timer cleanup', () => {
     const cancellable = createCancellableDelay(1000, { signal: controller.signal });
     await expect(cancellable).rejects.toMatchObject({ code: DelayErrorCode.CANCELLED });
     expect(cancellable.isCancelled()).toBe(true);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('timeout() can be cancelled with a signal, clearing its timer', async () => {
     const controller = new AbortController();
     const promise = delay.timeout(5000, undefined, { signal: controller.signal });
-    expect(jest.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
     controller.abort();
     await expect(promise).rejects.toMatchObject({ code: DelayErrorCode.CANCELLED });
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('timeout() rejects immediately for an already-aborted signal', async () => {
@@ -255,7 +256,7 @@ describe('cancellation and timer cleanup', () => {
     await expect(delay.timeout(5000, undefined, { signal: controller.signal })).rejects.toMatchObject({
       code: DelayErrorCode.CANCELLED,
     });
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('timeout() rejects with the custom error and removes its abort listener', async () => {
@@ -263,7 +264,7 @@ describe('cancellation and timer cleanup', () => {
     const listeners = countListeners(controller.signal);
     const custom = new Error('custom');
     const promise = delay.timeout(100, custom, { signal: controller.signal });
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await expect(promise).rejects.toBe(custom);
     expect(listeners.count).toBe(0);
   });
@@ -271,23 +272,23 @@ describe('cancellation and timer cleanup', () => {
   it('race() clears its timer when a promise wins', async () => {
     const result = await delay.race([Promise.resolve('fast')], 5000);
     expect(result).toBe('fast');
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('while()/until(fn) honour unref and clean up', async () => {
     let ready = false;
     const promise = delay.until(() => ready, { unref: true });
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     ready = true;
-    jest.advanceTimersByTime(50);
+    vi.advanceTimersByTime(50);
     await promise;
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe('unref option (real Node timers)', () => {
   it('delay(ms, { unref: true }) does not keep the event loop alive', async () => {
-    const spy = jest.spyOn(global, 'setTimeout');
+    const spy = vi.spyOn(global, 'setTimeout');
     const controller = new AbortController();
     const promise = delay(60_000, { unref: true, signal: controller.signal });
     const timer = spy.mock.results[spy.mock.results.length - 1]?.value as NodeJS.Timeout;
@@ -298,7 +299,7 @@ describe('unref option (real Node timers)', () => {
   });
 
   it('timers stay referenced by default', async () => {
-    const spy = jest.spyOn(global, 'setTimeout');
+    const spy = vi.spyOn(global, 'setTimeout');
     const controller = new AbortController();
     const promise = delay(60_000, { signal: controller.signal });
     const timer = spy.mock.results[spy.mock.results.length - 1]?.value as NodeJS.Timeout;
@@ -309,7 +310,7 @@ describe('unref option (real Node timers)', () => {
   });
 
   it('timeout(ms, err, { unref: true }) and repeat(..., { unref: true }) unref their timers', async () => {
-    const spy = jest.spyOn(global, 'setTimeout');
+    const spy = vi.spyOn(global, 'setTimeout');
     const controller = new AbortController();
     const timeout = delay.timeout(60_000, undefined, { unref: true, signal: controller.signal });
     const timeoutTimer = spy.mock.results[spy.mock.results.length - 1]?.value as NodeJS.Timeout;
@@ -413,8 +414,8 @@ describe('human-readable duration strings', () => {
 });
 
 describe('retry options and backoff', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   it.each([
     ['NaN', NaN],
@@ -422,7 +423,7 @@ describe('retry options and backoff', () => {
     ['0', 0],
     ['-1', -1],
   ])('rejects attempts=%s before calling the function', async (_label, attempts) => {
-    const fn = jest.fn().mockRejectedValue(new Error('boom'));
+    const fn = vi.fn().mockRejectedValue(new Error('boom'));
     const error = await getError(() => retryDelay(fn, { attempts, delay: 0 }));
     expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
     expect(fn).not.toHaveBeenCalled();
@@ -443,7 +444,7 @@ describe('retry options and backoff', () => {
   it('makes exactly `attempts` calls and waits the capped exponential backoff between them', async () => {
     const callTimes: number[] = [];
     const start = Date.now();
-    const fn = jest.fn(() => {
+    const fn = vi.fn(() => {
       callTimes.push(Date.now() - start);
       throw new Error('boom');
     });
@@ -455,7 +456,7 @@ describe('retry options and backoff', () => {
       maxDelay: 300,
     });
     promise.catch(() => undefined);
-    await jest.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     const error = await getError(() => promise);
     expect((error as DelayError).code).toBe(DelayErrorCode.RETRY_EXHAUSTED);
     expect(fn).toHaveBeenCalledTimes(5);
@@ -470,17 +471,17 @@ describe('retry options and backoff', () => {
       if (calls < 4) throw new Error('not yet');
       return 'done';
     }, { attempts: Infinity, delay: 10 });
-    await jest.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     await expect(promise).resolves.toBe('done');
     expect(calls).toBe(4);
   });
 });
 
 describe('jitter and random bounds', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('addJitter stays within ms ± ms*jitter', () => {
-    const random = jest.spyOn(Math, 'random');
+    const random = vi.spyOn(Math, 'random');
     random.mockReturnValue(0);
     expect(addJitter(1000, 0.1)).toBe(900);
     random.mockReturnValue(0.999999);
@@ -505,24 +506,24 @@ describe('jitter and random bounds', () => {
 });
 
 describe('plugin system on the real delay instance', () => {
-  let logSpy: jest.SpyInstance;
+  let logSpy: MockInstance;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    logSpy = jest.spyOn(console, 'log').mockImplementation();
+    vi.useFakeTimers();
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
   afterEach(() => {
     for (const name of ['logging', 'metrics', 'debug', 'custom', 'outer', 'inner', 'broken-destroy']) {
       try { delay.unuse(name); } catch { /* not registered */ }
     }
     logSpy.mockRestore();
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('createLoggingPlugin() registers and logs real delays (it threw "delay.bind is not a function")', async () => {
     expect(() => delay.use(createLoggingPlugin())).not.toThrow();
     const promise = delay(100);
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await promise;
     expect(logSpy).toHaveBeenCalledWith('[delay] Starting delay of 100ms');
     expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/^\[delay\] Delay completed in \d+ms \(target: 100ms\)$/));
@@ -531,7 +532,7 @@ describe('plugin system on the real delay instance', () => {
     logSpy.mockClear();
     const seconds = delay.seconds(1);
     const forPromise = delay.for('2s');
-    jest.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(2000);
     await Promise.all([seconds, forPromise]);
     expect(logSpy).toHaveBeenCalledWith('[delay] Starting delay of 1000ms');
     expect(logSpy).toHaveBeenCalledWith('[delay] Starting delay of 2000ms');
@@ -539,7 +540,7 @@ describe('plugin system on the real delay instance', () => {
     delay.unuse('logging');
     logSpy.mockClear();
     const after = delay(10);
-    jest.advanceTimersByTime(10);
+    vi.advanceTimersByTime(10);
     await after;
     expect(logSpy).toHaveBeenCalledTimes(0);
   });
@@ -551,9 +552,9 @@ describe('plugin system on the real delay instance', () => {
 
     const a = delay(100);
     const b = delay(300);
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     await a;
-    await jest.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(200);
     await b;
 
     const metrics = withMetrics.getMetrics();
@@ -573,7 +574,7 @@ describe('plugin system on the real delay instance', () => {
     controller.abort();
     await expect(cancelled).rejects.toThrow(DelayError);
     const done = delay(100);
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await done;
     const metrics = (delay as unknown as { getMetrics(): Record<string, number> }).getMetrics();
     expect(metrics['totalDelays']).toBe(2);
@@ -616,7 +617,7 @@ describe('plugin system on the real delay instance', () => {
     delay.use(tracer('inner'));
     delay.use(tracer('outer'));
     const promise = delay(5);
-    jest.advanceTimersByTime(5);
+    vi.advanceTimersByTime(5);
     await promise;
     expect(order).toEqual(['outer:before', 'inner:before', 'inner:after', 'outer:after']);
   });
@@ -641,7 +642,7 @@ describe('plugin system on the real delay instance', () => {
     delay.use(plugin);
     expect(() => delay.unuse('broken-destroy')).toThrow('destroy failed');
     const promise = delay(1);
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     await expect(promise).resolves.toBeUndefined();
   });
 
@@ -662,14 +663,14 @@ describe('plugin system on the real delay instance', () => {
     await expect(manager.run(10)).rejects.toThrow('sync');
     manager.clear();
     const promise = manager.run(10);
-    jest.advanceTimersByTime(10);
+    vi.advanceTimersByTime(10);
     await expect(promise).resolves.toBeUndefined();
   });
 });
 
 describe('throttle/debounce typing', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   it('accept functions with typed parameters and keep their signature', () => {
     // 1.0.3 constrained T to (...args: unknown[]) => unknown, which rejects
@@ -682,7 +683,7 @@ describe('throttle/debounce typing', () => {
     debounced('a');
     debounced('ab');
     expect(throttled(2, 'x')).toBe('x4');
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     expect(seen).toEqual(['ab']);
     debounced.cancel();
   });

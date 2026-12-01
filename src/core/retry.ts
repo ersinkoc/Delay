@@ -1,4 +1,4 @@
-import { RetryOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import { type RetryOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { validateRetryOptions, validateFunction } from '../utils/validation.js';
 import { calculateBackoffDelay } from '../utils/random.js';
 import { createBasicDelay } from './delay.js';

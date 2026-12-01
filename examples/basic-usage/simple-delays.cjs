@@ -1,10 +1,10 @@
 /**
  * Basic delay usage examples
- * Run with: node examples/basic-usage/simple-delays.js
+ * Run with: node examples/basic-usage/simple-delays.cjs
  */
 
 // For Node.js CommonJS
-const delay = require('../../dist/cjs/index.js').default;
+const delay = require('../../dist/index.cjs').default;
 // Alternative: After npm install, use: const delay = require('@oxog/delay').default;
 
 async function basicDelaysExample() {

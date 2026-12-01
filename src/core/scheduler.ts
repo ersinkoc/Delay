@@ -1,4 +1,4 @@
-import { BatchScheduler, BatchDelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import { type BatchScheduler, type BatchDelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { getHighResolutionTime } from '../utils/time.js';
 import { createBasicDelay } from './delay.js';
 import { validateDelay } from '../utils/validation.js';
@@ -57,7 +57,8 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
 
   const scheduleBatch = (): void => {
     if (batchTimeoutId === undefined && !isProcessing) {
-      batchTimeoutId = setTimeout(processBatch, batchWindow);
+      // processBatch settles every queued delay itself and never rejects.
+      batchTimeoutId = setTimeout(() => void processBatch(), batchWindow);
     }
   };
 

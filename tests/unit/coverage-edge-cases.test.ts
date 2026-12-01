@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import delay from '../../src/index.js';
 import { untilDelay } from '../../src/core/parser.js';
 import { createRepeatDelay, createIntervalDelay } from '../../src/core/repeat.js';
@@ -7,12 +8,12 @@ import { throttle, debounce } from '../../src/utils/throttle-debounce.js';
 
 describe('Coverage Edge Cases', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('Parser Edge Cases', () => {
@@ -34,7 +35,7 @@ describe('Coverage Edge Cases', () => {
   describe('Repeat Edge Cases', () => {
     it('should handle early return when stopped before execution', async () => {
       // Test line 17 in repeat.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = createRepeatDelay(fn, 1000);
       
       // Stop immediately - but the first execution is already scheduled
@@ -45,7 +46,7 @@ describe('Coverage Edge Cases', () => {
       expect(fn).toHaveBeenCalledTimes(1);
       
       // No more calls after stop
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
@@ -54,9 +55,9 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 123 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = createRepeatDelay(fn, 1000);
       
       // Force the timeout to be non-number type
@@ -70,9 +71,9 @@ describe('Coverage Edge Cases', () => {
       const originalSetInterval = global.setInterval;
       const mockInterval = { [Symbol.toPrimitive]: () => 456 } as any;
       
-      global.setInterval = jest.fn(() => mockInterval) as any;
+      global.setInterval = vi.fn(() => mockInterval) as any;
       
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = createIntervalDelay(fn, 1000);
       
       controller.stop();
@@ -82,7 +83,7 @@ describe('Coverage Edge Cases', () => {
 
     it('should return correct status from isPaused and isStopped', () => {
       // Test lines 113-117 in repeat.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = createIntervalDelay(fn, 1000);
       
       expect(controller.isPaused()).toBe(false);
@@ -103,10 +104,10 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 789 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
       const scheduler = createBatchScheduler({ maxBatchSize: 2, batchWindow: 100 });
-      scheduler.add(1);
+      void scheduler.add(1);
       
       // Force flush with non-number timeout
       scheduler.flush();
@@ -119,7 +120,7 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 999 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
       const scheduler = createBatchScheduler({ maxBatchSize: 2, batchWindow: 100 });
       const promise = scheduler.add(1);
@@ -138,7 +139,7 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 555 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
       const promise = delay.precise(100);
       
@@ -152,8 +153,8 @@ describe('Coverage Edge Cases', () => {
   describe('Browser Edge Cases', () => {
     it('should handle timeout with cancelIdleCallback available', async () => {
       // Test lines 67-70 in browser.ts
-      const mockRequestIdleCallback = jest.fn(() => 123);
-      const mockCancelIdleCallback = jest.fn();
+      const mockRequestIdleCallback = vi.fn(() => 123);
+      const mockCancelIdleCallback = vi.fn();
       
       (global as any).requestIdleCallback = mockRequestIdleCallback;
       (global as any).cancelIdleCallback = mockCancelIdleCallback;
@@ -161,7 +162,7 @@ describe('Coverage Edge Cases', () => {
       const promise = idle({ timeout: 10 });
       
       // Advance timers to trigger timeout
-      jest.advanceTimersByTime(15);
+      vi.advanceTimersByTime(15);
       
       await expect(promise).rejects.toThrow('Idle callback timed out after 10ms');
       expect(mockCancelIdleCallback).toHaveBeenCalledWith(123);
@@ -174,38 +175,38 @@ describe('Coverage Edge Cases', () => {
   describe('Throttle/Debounce Edge Cases', () => {
     it('should handle remainingWait calculation', () => {
       // Test lines 35-39 in throttle-debounce.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: false, trailing: true });
       
       throttled();
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       throttled();
       
       // This triggers the remainingWait calculation
-      jest.advanceTimersByTime(30);
+      vi.advanceTimersByTime(30);
       
       expect(fn).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(20);
+      vi.advanceTimersByTime(20);
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
     it('should reschedule timer when not ready to invoke', () => {
       // Test line 59 in throttle-debounce.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: true, trailing: true });
       
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       throttled();
       
       // Timer should be rescheduled for remaining wait
-      jest.advanceTimersByTime(40);
+      vi.advanceTimersByTime(40);
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
       expect(fn).toHaveBeenCalledTimes(2);
     });
 
@@ -214,9 +215,9 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 111 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = throttle(fn, 100) as any;
       
       throttled();
@@ -227,13 +228,13 @@ describe('Coverage Edge Cases', () => {
 
     it('should set timer when none exists in throttled function', () => {
       // Test line 111 in throttle-debounce.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: false, trailing: true });
       
       throttled();
       expect(fn).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
@@ -242,9 +243,9 @@ describe('Coverage Edge Cases', () => {
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 222 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
       
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = debounce(fn, 100);
       
       debounced();
@@ -260,12 +261,12 @@ describe('Coverage Edge Cases', () => {
       const mockTimeout1 = { [Symbol.toPrimitive]: () => 333 } as any;
       const mockTimeout2 = { [Symbol.toPrimitive]: () => 444 } as any;
       
-      global.setTimeout = jest.fn(() => {
+      global.setTimeout = vi.fn(() => {
         callCount++;
         return callCount === 1 ? mockTimeout1 : mockTimeout2;
       }) as any;
       
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = debounce(fn, 100, { maxWait: 200 });
       
       debounced();
@@ -276,13 +277,13 @@ describe('Coverage Edge Cases', () => {
 
     it('should set timer when none exists in debounced function', () => {
       // Test line 242 in throttle-debounce.ts
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = debounce(fn, 100, { leading: false });
       
       debounced();
       expect(fn).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
   });
@@ -295,8 +296,8 @@ describe('Coverage Edge Cases', () => {
       const mockTimeout = { [Symbol.toPrimitive]: () => 666 } as any;
       const mockInterval = { [Symbol.toPrimitive]: () => 777 } as any;
       
-      global.setTimeout = jest.fn(() => mockTimeout) as any;
-      global.setInterval = jest.fn(() => mockInterval) as any;
+      global.setTimeout = vi.fn(() => mockTimeout) as any;
+      global.setInterval = vi.fn(() => mockInterval) as any;
       
       const controller = new AbortController();
       const promise = delay(1000, { 
@@ -316,11 +317,11 @@ describe('Coverage Edge Cases', () => {
 
     it('should handle progress interval cleanup when elapsed >= ms', () => {
       // Test line 86 in delay.ts
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const promise = delay(50, { onProgress, progressInterval: 10 });
       
       // Advance time to complete the delay
-      jest.advanceTimersByTime(60);
+      vi.advanceTimersByTime(60);
       
       return promise.then(() => {
         // Progress should have been called multiple times
@@ -331,7 +332,7 @@ describe('Coverage Edge Cases', () => {
 
     it('should use default progressInterval in createProgressiveDelay', () => {
       // Test line 111 in delay.ts
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const promise = delay(200, { onProgress });
       
       // Progress is called immediately at start
@@ -339,11 +340,11 @@ describe('Coverage Edge Cases', () => {
       expect(onProgress).toHaveBeenCalledWith(0, 200);
       
       // Default progressInterval is 100ms
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(onProgress).toHaveBeenCalledTimes(2);
       expect(onProgress).toHaveBeenCalledWith(100, 200);
       
-      jest.advanceTimersByTime(100); // Total: 200ms
+      vi.advanceTimersByTime(100); // Total: 200ms
       expect(onProgress).toHaveBeenCalledTimes(3);
       expect(onProgress).toHaveBeenLastCalledWith(200, 200);
       

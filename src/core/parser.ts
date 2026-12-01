@@ -1,7 +1,7 @@
-import { DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import { type DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { parseTimeString, parseTimeUntil } from '../utils/time.js';
 import { createBasicDelay } from './delay.js';
-import { TimerId, createCancelledError, toPromise, unrefTimer } from '../utils/timer.js';
+import { type TimerId, createCancelledError, toPromise, unrefTimer } from '../utils/timer.js';
 
 export function forDelay(timeString: string, options?: DelayOptions): Promise<void> {
   return toPromise(() => createBasicDelay(parseTimeString(timeString), options));

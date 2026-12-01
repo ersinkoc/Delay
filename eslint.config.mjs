@@ -1,71 +1,40 @@
-// ESLint flat config (ESLint 8.57+ picks this file up automatically).
-import typescriptEslint from '@typescript-eslint/eslint-plugin';
-import typescriptParser from '@typescript-eslint/parser';
-
-const sharedGlobals = {
-  console: 'readonly',
-  process: 'readonly',
-  setTimeout: 'readonly',
-  clearTimeout: 'readonly',
-  setInterval: 'readonly',
-  clearInterval: 'readonly',
-  setImmediate: 'readonly',
-  AbortController: 'readonly',
-  AbortSignal: 'readonly',
-  performance: 'readonly',
-  requestAnimationFrame: 'readonly',
-  cancelAnimationFrame: 'readonly',
-  requestIdleCallback: 'readonly',
-  cancelIdleCallback: 'readonly',
-  document: 'readonly',
-  window: 'readonly',
-};
+import { oxogConfig } from './eslint.base.mjs';
 
 export default [
+  // Browser globals: src/utils/browser.ts uses requestAnimationFrame, requestIdleCallback and document.
+  // '**/*.json': the base's test glob '**/*.test.*' also matches tsconfig.test.json.
+  ...oxogConfig({ browser: true, ignores: ['**/*.json'] }),
   {
+    // Work around eslint.base.mjs: its plain-JS block replaces languageOptions wholesale,
+    // so the type-aware parserOptions.project leaks into .js/.mjs/.cjs files and they fail
+    // to parse ("file was not found in any of the provided projects").
+    files: ['**/*.{js,mjs,cjs}'],
+    languageOptions: { parserOptions: { project: false, projectService: false, program: null } },
+  },
+  {
+    // CommonJS files (the packed-archive smoke test) load modules with require().
+    files: ['**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    // Repo policy kept from the 1.x config: explicit return types on the public surface,
+    // no non-null assertions and no stray console output in library code.
     files: ['src/**/*.ts'],
-    languageOptions: {
-      parser: typescriptParser,
-      parserOptions: {
-        ecmaVersion: 2020,
-        sourceType: 'module',
-        project: './tsconfig.json',
-      },
-      globals: sharedGlobals,
-    },
-    plugins: {
-      '@typescript-eslint': typescriptEslint,
-    },
     rules: {
-      ...typescriptEslint.configs.recommended.rules,
       '@typescript-eslint/explicit-function-return-type': 'error',
-      '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-non-null-assertion': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
   {
-    files: ['tests/**/*.ts'],
-    languageOptions: {
-      parser: typescriptParser,
-      parserOptions: {
-        ecmaVersion: 2020,
-        sourceType: 'module',
-        project: './tsconfig.test.json',
-      },
-      globals: sharedGlobals,
-    },
-    plugins: {
-      '@typescript-eslint': typescriptEslint,
-    },
+    files: ['**/*.ts'],
     rules: {
-      ...typescriptEslint.configs.recommended.rules,
-      // Tests deliberately pass invalid values and poke at internals.
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-non-null-assertion': 'off',
-      '@typescript-eslint/no-empty-function': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // The library forwards whatever a user callback threw or rejected with, unchanged,
+      // so `reject(error)` with a caught `unknown` value is intended.
+      '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
+      // Timer handles are declared before the cleanup closures that read them and assigned
+      // once afterwards; a `const` at the assignment would put those reads in the TDZ.
+      'prefer-const': ['error', { ignoreReadBeforeAssign: true }],
     },
   },
 ];

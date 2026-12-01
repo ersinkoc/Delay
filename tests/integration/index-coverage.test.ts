@@ -1,15 +1,16 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import delay, { 
   DelayError
 } from '../../src/index';
 
 describe('Index Module Coverage', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('Main delay instance', () => {
@@ -23,26 +24,26 @@ describe('Index Module Coverage', () => {
     it('should test random method with default options', async () => {
       const promise = delay.random(100);
       
-      jest.advanceTimersByTime(150); // Should cover jitter range
+      vi.advanceTimersByTime(150); // Should cover jitter range
       await promise;
     });
 
     it('should test random method with custom jitter', async () => {
       const promise = delay.random(100, { jitter: 0.5 });
       
-      jest.advanceTimersByTime(200); // Should cover larger jitter range
+      vi.advanceTimersByTime(200); // Should cover larger jitter range
       await promise;
     });
 
     it('should test between method', async () => {
       const promise = delay.between(50, 150);
       
-      jest.advanceTimersByTime(200); // Should cover random range
+      vi.advanceTimersByTime(200); // Should cover random range
       await promise;
     });
 
     it('should test precise method', async () => {
-      jest.useRealTimers(); // precise delay needs real timers
+      vi.useRealTimers(); // precise delay needs real timers
       
       const start = Date.now();
       await delay.precise(1);
@@ -76,7 +77,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.race([slowPromise], 500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(promise).rejects.toThrow('Operation timed out');
     });
@@ -87,7 +88,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.race([slowPromise], 500, customError);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(promise).rejects.toBe(customError);
     });
@@ -95,7 +96,7 @@ describe('Index Module Coverage', () => {
     it('should test timeout method', async () => {
       const promise = delay.timeout(500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(promise).rejects.toThrow('Operation timed out');
     });
@@ -104,7 +105,7 @@ describe('Index Module Coverage', () => {
       const customError = new Error('Custom timeout error');
       const promise = delay.timeout(500, customError);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(promise).rejects.toBe(customError);
     });
@@ -114,14 +115,14 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.minimum(fastPromise, 1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       const result = await promise;
       
       expect(result).toBe('fast');
     });
 
     it('should test throttle method', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = delay.throttle(fn, 100);
       
       throttled();
@@ -129,23 +130,23 @@ describe('Index Module Coverage', () => {
       
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(2);
     });
 
     it('should test throttle method with options', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = delay.throttle(fn, 100, { leading: false, trailing: true });
       
       throttled();
       expect(fn).toHaveBeenCalledTimes(0);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
     it('should test debounce method', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = delay.debounce(fn, 100);
       
       debounced();
@@ -153,13 +154,13 @@ describe('Index Module Coverage', () => {
       
       expect(fn).toHaveBeenCalledTimes(0);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
       
       // Test cancel and flush methods
       debounced();
       debounced.cancel();
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
       
       debounced();
@@ -168,7 +169,7 @@ describe('Index Module Coverage', () => {
     });
 
     it('should test debounce method with options', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = delay.debounce(fn, 100, { 
         leading: true, 
         trailing: false,
@@ -178,27 +179,27 @@ describe('Index Module Coverage', () => {
       debounced();
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1); // No trailing call
     });
 
     it('should test nextFrame method', async () => {
       // Mock requestAnimationFrame before calling delay.nextFrame()
-      global.requestAnimationFrame = jest.fn((cb) => {
+      global.requestAnimationFrame = vi.fn((cb) => {
         setTimeout(() => cb(performance.now()), 16);
         return 1;
       });
       
       const promise = delay.nextFrame();
       
-      jest.advanceTimersByTime(16);
+      vi.advanceTimersByTime(16);
       const result = await promise;
       
       expect(typeof result).toBe('number');
     });
 
     it('should test idle method', async () => {
-      global.requestIdleCallback = jest.fn((cb) => {
+      global.requestIdleCallback = vi.fn((cb) => {
         setTimeout(() => cb({
           timeRemaining: () => 50,
           didTimeout: false
@@ -208,7 +209,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.idle();
       
-      jest.advanceTimersByTime(0);
+      vi.advanceTimersByTime(0);
       const result = await promise;
       
       expect(result.timeRemaining()).toBe(50);
@@ -216,7 +217,7 @@ describe('Index Module Coverage', () => {
     });
 
     it('should test idle method with options', async () => {
-      global.requestIdleCallback = jest.fn((cb, options) => {
+      global.requestIdleCallback = vi.fn((cb, options) => {
         setTimeout(() => cb({
           timeRemaining: () => 30,
           didTimeout: options?.timeout ? true : false
@@ -226,7 +227,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.idle({ timeout: 100 });
       
-      jest.advanceTimersByTime(0);
+      vi.advanceTimersByTime(0);
       const result = await promise;
       
       expect(result.timeRemaining()).toBe(30);
@@ -236,8 +237,8 @@ describe('Index Module Coverage', () => {
       const plugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: jest.fn(),
-        destroy: jest.fn()
+        init: vi.fn(),
+        destroy: vi.fn()
       };
       
       expect(() => delay.use(plugin)).not.toThrow();
@@ -298,14 +299,14 @@ describe('Index Module Coverage', () => {
         delay.days(0.00000115)
       ];
       
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
       await Promise.all(promises);
     });
 
     it('should test for method', async () => {
       const promise = delay.for('100ms');
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await promise;
     });
 
@@ -313,18 +314,18 @@ describe('Index Module Coverage', () => {
       const futureDate = new Date(Date.now() + 100);
       const promise = delay.until(futureDate);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await promise;
     });
 
     it('should test until method with time string', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       
       // Use a time 1 minute in the future
       const promise = delay.until('10:01');
       
-      jest.advanceTimersByTime(60000);
+      vi.advanceTimersByTime(60000);
       await promise;
     });
 
@@ -334,7 +335,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.until(() => condition);
       
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
       await promise;
     });
 
@@ -344,7 +345,7 @@ describe('Index Module Coverage', () => {
       
       const promise = delay.while(() => condition);
       
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
       await promise;
     });
 
@@ -353,14 +354,14 @@ describe('Index Module Coverage', () => {
       
       setTimeout(() => cancellable.cancel(), 100);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       
       await expect(cancellable).rejects.toThrow(DelayError);
     });
 
     it('should test retry method', async () => {
       let attempts = 0;
-      const fn = jest.fn(() => {
+      const fn = vi.fn(() => {
         attempts++;
         if (attempts < 3) {
           throw new Error('Retry error');
@@ -371,7 +372,7 @@ describe('Index Module Coverage', () => {
       const promise = delay.retry(fn, { attempts: 3, delay: 100 });
       
       // Run all timers to completion
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -379,17 +380,17 @@ describe('Index Module Coverage', () => {
     });
 
     it('should test repeat method', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = delay.repeat(fn, 100);
       
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(1); // Immediate call
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(2);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(3);
       

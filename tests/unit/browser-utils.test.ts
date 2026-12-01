@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getError } from '../helpers/get-error';
 import {
   nextFrame,
@@ -15,28 +16,28 @@ import {
 import { DelayError, DelayErrorCode } from '../../src/types/index';
 
 // Mock browser APIs
-const mockRequestAnimationFrame = jest.fn();
-const mockCancelAnimationFrame = jest.fn();
-const mockRequestIdleCallback = jest.fn();
-const mockCancelIdleCallback = jest.fn();
+const mockRequestAnimationFrame = vi.fn();
+const mockCancelAnimationFrame = vi.fn();
+const mockRequestIdleCallback = vi.fn();
+const mockCancelIdleCallback = vi.fn();
 
 // Mock document
 const mockDocument = {
   readyState: 'loading',
   hidden: false,
-  addEventListener: jest.fn(),
-  removeEventListener: jest.fn()
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn()
 };
 
 // Mock window
 const mockWindow = {
-  addEventListener: jest.fn(),
-  removeEventListener: jest.fn()
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn()
 };
 
 describe('Browser Utilities', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockDocument.readyState = 'loading';
     mockDocument.hidden = false;
     
@@ -135,7 +136,7 @@ describe('Browser Utilities', () => {
     it('should resolve with idle deadline when requestIdleCallback is available', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: jest.fn(() => 30)
+        timeRemaining: vi.fn(() => 30)
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -153,7 +154,7 @@ describe('Browser Utilities', () => {
       const options = { timeout: 1000 };
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: jest.fn(() => 30)
+        timeRemaining: vi.fn(() => 30)
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -339,7 +340,7 @@ describe('Browser Utilities', () => {
     it('should be an alias for idle with timeout', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: jest.fn(() => 30)
+        timeRemaining: vi.fn(() => 30)
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -356,7 +357,7 @@ describe('Browser Utilities', () => {
     it('should use default timeout', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: jest.fn(() => 30)
+        timeRemaining: vi.fn(() => 30)
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -394,7 +395,7 @@ describe('Browser Utilities', () => {
 
   describe('getEnvironmentCapabilities', () => {
     it('should return all capabilities when available', () => {
-      (global as any).performance = { now: jest.fn() };
+      (global as any).performance = { now: vi.fn() };
 
       const capabilities = getEnvironmentCapabilities();
 

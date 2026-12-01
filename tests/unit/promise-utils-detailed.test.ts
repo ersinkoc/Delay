@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { getError } from '../helpers/get-error';
 import {
   raceWithTimeout,
   createTimeoutPromise,
@@ -11,12 +13,12 @@ import { DelayError, DelayErrorCode } from '../../src/types/index';
 
 describe('Promise Utilities', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('raceWithTimeout', () => {
@@ -34,7 +36,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = raceWithTimeout([slowPromise], 500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(resultPromise).rejects.toThrow('Operation timed out after 500ms');
       await expect(resultPromise).rejects.toBeInstanceOf(DelayError);
@@ -46,7 +48,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = raceWithTimeout([slowPromise], 500, customError);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(resultPromise).rejects.toBe(customError);
     });
@@ -64,7 +66,7 @@ describe('Promise Utilities', () => {
     it('should reject after specified timeout', async () => {
       const timeoutPromise = createTimeoutPromise<string>(500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(timeoutPromise).rejects.toThrow('Operation timed out after 500ms');
       await expect(timeoutPromise).rejects.toBeInstanceOf(DelayError);
@@ -74,7 +76,7 @@ describe('Promise Utilities', () => {
       const customError = new Error('Custom error');
       const timeoutPromise = createTimeoutPromise<string>(500, customError);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(timeoutPromise).rejects.toBe(customError);
     });
@@ -82,16 +84,12 @@ describe('Promise Utilities', () => {
     it('should include timeout details in default error', async () => {
       const timeoutPromise = createTimeoutPromise<string>(1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       
-      try {
-        await timeoutPromise;
-        fail('Should have thrown');
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).details).toEqual({ timeout: 1000 });
-        expect((error as DelayError).code).toBe(DelayErrorCode.TIMEOUT);
-      }
+      const error = await getError(() => timeoutPromise);
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).details).toEqual({ timeout: 1000 });
+      expect((error as DelayError).code).toBe(DelayErrorCode.TIMEOUT);
     });
   });
 
@@ -101,10 +99,10 @@ describe('Promise Utilities', () => {
       
       const resultPromise = minimumDelay(fastPromise, 1000);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       // Should not resolve yet
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       const result = await resultPromise;
       
       expect(result).toBe('result');
@@ -117,7 +115,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = minimumDelay(slowPromise, 500);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       const result = await resultPromise;
       
       expect(result).toBe('result');
@@ -160,7 +158,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = raceArray([rejectingPromise, successPromise], { failFast: false });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       const result = await resultPromise;
       
       expect(result).toBe('success');
@@ -172,14 +170,10 @@ describe('Promise Utilities', () => {
       const promise1 = Promise.reject(error1);
       const promise2 = Promise.reject(error2);
       
-      try {
-        await raceArray([promise1, promise2], { failFast: false });
-        fail('Should have thrown');
-      } catch (error) {
-        expect(error).toBeInstanceOf(DelayError);
-        expect((error as DelayError).code).toBe(DelayErrorCode.RETRY_EXHAUSTED);
-        expect((error as DelayError).details?.['errors']).toEqual([error1, error2]);
-      }
+      const error = await getError(() => raceArray([promise1, promise2], { failFast: false }));
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.RETRY_EXHAUSTED);
+      expect((error as DelayError).details?.['errors']).toEqual([error1, error2]);
     });
 
     it('should include timeout promise when timeout is specified', async () => {
@@ -187,7 +181,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = raceArray([slowPromise], { timeout: 500 });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(resultPromise).rejects.toThrow('Operation timed out after 500ms');
     });
@@ -201,7 +195,7 @@ describe('Promise Utilities', () => {
         timeoutError: customError 
       });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(resultPromise).rejects.toBe(customError);
     });
@@ -209,13 +203,13 @@ describe('Promise Utilities', () => {
 
   describe('createDelayedPromise', () => {
     it('should delay execution of promise factory', async () => {
-      const factory = jest.fn(() => Promise.resolve('result'));
+      const factory = vi.fn(() => Promise.resolve('result'));
       
       const resultPromise = createDelayedPromise(factory, 1000);
       
       expect(factory).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       const result = await resultPromise;
       
       expect(factory).toHaveBeenCalled();
@@ -227,7 +221,7 @@ describe('Promise Utilities', () => {
       
       const resultPromise = createDelayedPromise(factory, 500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       
       await expect(resultPromise).rejects.toThrow('Factory error');
     });
@@ -235,9 +229,9 @@ describe('Promise Utilities', () => {
 
   describe('sequential', () => {
     it('should execute promise factories sequentially', async () => {
-      const factory1 = jest.fn(() => Promise.resolve('result1'));
-      const factory2 = jest.fn(() => Promise.resolve('result2'));
-      const factory3 = jest.fn(() => Promise.resolve('result3'));
+      const factory1 = vi.fn(() => Promise.resolve('result1'));
+      const factory2 = vi.fn(() => Promise.resolve('result2'));
+      const factory3 = vi.fn(() => Promise.resolve('result3'));
       
       const resultPromise = sequential([factory1, factory2, factory3]);
       
@@ -251,26 +245,26 @@ describe('Promise Utilities', () => {
     });
 
     it('should wait between executions when delayBetween is specified', async () => {
-      const factory1 = jest.fn(() => Promise.resolve('result1'));
-      const factory2 = jest.fn(() => Promise.resolve('result2'));
+      const factory1 = vi.fn(() => Promise.resolve('result1'));
+      const factory2 = vi.fn(() => Promise.resolve('result2'));
       
       const resultPromise = sequential([factory1, factory2], 500);
       
       expect(factory1).toHaveBeenCalled();
       expect(factory2).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(500);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(500);
+      await vi.runOnlyPendingTimersAsync();
       await resultPromise;
       
       expect(factory2).toHaveBeenCalled();
     });
 
     it('should not delay before first execution', async () => {
-      const factory1 = jest.fn(() => Promise.resolve('result1'));
-      const factory2 = jest.fn(() => Promise.resolve('result2'));
+      const factory1 = vi.fn(() => Promise.resolve('result1'));
+      const factory2 = vi.fn(() => Promise.resolve('result2'));
       
-      sequential([factory1, factory2], 500);
+      void sequential([factory1, factory2], 500);
       
       // First factory should be called immediately
       expect(factory1).toHaveBeenCalled();
@@ -291,9 +285,9 @@ describe('Promise Utilities', () => {
 
   describe('parallel', () => {
     it('should execute all factories in parallel when concurrency is unlimited', async () => {
-      const factory1 = jest.fn(() => Promise.resolve('result1'));
-      const factory2 = jest.fn(() => Promise.resolve('result2'));
-      const factory3 = jest.fn(() => Promise.resolve('result3'));
+      const factory1 = vi.fn(() => Promise.resolve('result1'));
+      const factory2 = vi.fn(() => Promise.resolve('result2'));
+      const factory3 = vi.fn(() => Promise.resolve('result3'));
       
       const results = await parallel([factory1, factory2, factory3]);
       
@@ -304,9 +298,9 @@ describe('Promise Utilities', () => {
     });
 
     it('should limit concurrency when specified', async () => {
-      const factory1 = jest.fn(() => new Promise(resolve => setTimeout(() => resolve('result1'), 100)));
-      const factory2 = jest.fn(() => new Promise(resolve => setTimeout(() => resolve('result2'), 100)));
-      const factory3 = jest.fn(() => new Promise(resolve => setTimeout(() => resolve('result3'), 100)));
+      const factory1 = vi.fn(() => new Promise(resolve => setTimeout(() => resolve('result1'), 100)));
+      const factory2 = vi.fn(() => new Promise(resolve => setTimeout(() => resolve('result2'), 100)));
+      const factory3 = vi.fn(() => new Promise(resolve => setTimeout(() => resolve('result3'), 100)));
       
       const resultPromise = parallel([factory1, factory2, factory3], 2);
       
@@ -315,14 +309,14 @@ describe('Promise Utilities', () => {
       expect(factory2).toHaveBeenCalled();
       expect(factory3).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(100);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(100);
+      await vi.runOnlyPendingTimersAsync();
       
       // Third should start after one of the first two completes
       expect(factory3).toHaveBeenCalled();
       
-      jest.advanceTimersByTime(100);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(100);
+      await vi.runOnlyPendingTimersAsync();
       const results = await resultPromise;
       
       expect(results).toEqual(['result1', 'result2', 'result3']);
@@ -336,8 +330,8 @@ describe('Promise Utilities', () => {
     });
 
     it('should handle concurrency greater than factory count', async () => {
-      const factory1 = jest.fn(() => Promise.resolve('result1'));
-      const factory2 = jest.fn(() => Promise.resolve('result2'));
+      const factory1 = vi.fn(() => Promise.resolve('result1'));
+      const factory2 = vi.fn(() => Promise.resolve('result2'));
       
       const results = await parallel([factory1, factory2], 10);
       
@@ -363,8 +357,8 @@ describe('Promise Utilities', () => {
       
       const resultPromise = parallel([factory1, factory2, factory3], 2);
       
-      jest.advanceTimersByTime(200);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(200);
+      await vi.runOnlyPendingTimersAsync();
       const results = await resultPromise;
       
       expect(results).toEqual(['result1', 'result2', 'result3']);

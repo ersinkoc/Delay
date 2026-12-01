@@ -1,5 +1,6 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PluginManager } from '../../src/plugins/plugin-manager';
-import { DelayPlugin, DelayInstance } from '../../src/types/index';
+import { type DelayPlugin, type DelayInstance } from '../../src/types/index';
 
 describe('PluginManager Class', () => {
   let pluginManager: PluginManager;
@@ -10,29 +11,29 @@ describe('PluginManager Class', () => {
     
     // Create mock delay instance
     mockDelayInstance = {
-      ms: jest.fn(),
-      seconds: jest.fn(),
-      minutes: jest.fn(),
-      hours: jest.fn(),
-      days: jest.fn(),
-      for: jest.fn(),
-      until: jest.fn(),
-      while: jest.fn(),
-      cancellable: jest.fn(),
-      retry: jest.fn(),
-      repeat: jest.fn(),
-      random: jest.fn(),
-      between: jest.fn(),
-      precise: jest.fn(),
-      batch: jest.fn(),
-      race: jest.fn(),
-      timeout: jest.fn(),
-      minimum: jest.fn(),
-      throttle: jest.fn(),
-      debounce: jest.fn(),
-      nextFrame: jest.fn(),
-      idle: jest.fn(),
-      use: jest.fn()
+      ms: vi.fn(),
+      seconds: vi.fn(),
+      minutes: vi.fn(),
+      hours: vi.fn(),
+      days: vi.fn(),
+      for: vi.fn(),
+      until: vi.fn(),
+      while: vi.fn(),
+      cancellable: vi.fn(),
+      retry: vi.fn(),
+      repeat: vi.fn(),
+      random: vi.fn(),
+      between: vi.fn(),
+      precise: vi.fn(),
+      batch: vi.fn(),
+      race: vi.fn(),
+      timeout: vi.fn(),
+      minimum: vi.fn(),
+      throttle: vi.fn(),
+      debounce: vi.fn(),
+      nextFrame: vi.fn(),
+      idle: vi.fn(),
+      use: vi.fn()
     } as any;
   });
 
@@ -68,7 +69,7 @@ describe('PluginManager Class', () => {
     });
 
     it('should initialize plugin if delay instance is already set', () => {
-      const initSpy = jest.fn();
+      const initSpy = vi.fn();
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
@@ -82,7 +83,7 @@ describe('PluginManager Class', () => {
     });
 
     it('should not initialize plugin if delay instance is not set', () => {
-      const initSpy = jest.fn();
+      const initSpy = vi.fn();
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
@@ -97,7 +98,7 @@ describe('PluginManager Class', () => {
 
   describe('unregister', () => {
     it('should unregister a plugin', () => {
-      const destroySpy = jest.fn();
+      const destroySpy = vi.fn();
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
@@ -188,8 +189,8 @@ describe('PluginManager Class', () => {
 
   describe('clear', () => {
     it('should clear all plugins', () => {
-      const destroySpy1 = jest.fn();
-      const destroySpy2 = jest.fn();
+      const destroySpy1 = vi.fn();
+      const destroySpy2 = vi.fn();
 
       const plugin1: DelayPlugin = {
         name: 'plugin1',
@@ -216,12 +217,12 @@ describe('PluginManager Class', () => {
     });
 
     it('should handle destroy errors gracefully', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       const plugin: DelayPlugin = {
         name: 'error-plugin',
         version: '1.0.0',
-        destroy: jest.fn(() => {
+        destroy: vi.fn(() => {
           throw new Error('Destroy error');
         })
       };
@@ -255,7 +256,7 @@ describe('PluginManager Class', () => {
       pluginManager.setDelayInstance(mockDelayInstance);
       
       // Test by registering a plugin with init
-      const initSpy = jest.fn();
+      const initSpy = vi.fn();
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
@@ -270,8 +271,8 @@ describe('PluginManager Class', () => {
 
   describe('initializeAll', () => {
     it('should initialize all plugins', () => {
-      const initSpy1 = jest.fn();
-      const initSpy2 = jest.fn();
+      const initSpy1 = vi.fn();
+      const initSpy2 = vi.fn();
 
       const plugin1: DelayPlugin = {
         name: 'plugin1',
@@ -300,12 +301,12 @@ describe('PluginManager Class', () => {
     });
 
     it('should handle initialization errors gracefully', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       const plugin: DelayPlugin = {
         name: 'error-plugin',
         version: '1.0.0',
-        init: jest.fn(() => {
+        init: vi.fn(() => {
           throw new Error('Init error');
         })
       };

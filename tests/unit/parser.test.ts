@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { promiseState } from '../helpers/promise-state';
 import { forDelay, untilDelay, whileDelay } from '../../src/core/parser';
 import { parseTimeString, parseTimeUntil } from '../../src/utils/time.js';
@@ -5,12 +6,12 @@ import { DelayError } from '../../src/types/index.js';
 
 describe('Time Parsing and Conditional Delays', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('parseTimeString', () => {
@@ -86,49 +87,49 @@ describe('Time Parsing and Conditional Delays', () => {
 
   describe('parseTimeUntil', () => {
     beforeAll(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       // Mock the current time to a specific date
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
     
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should parse 24-hour format', () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms = parseTimeUntil('14:30');
       expect(ms).toBe(4.5 * 60 * 60 * 1000); // 4.5 hours from 10:00 to 14:30
     });
 
     it('should parse 12-hour format with AM/PM', () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms1 = parseTimeUntil('2:30 PM');
       expect(ms1).toBe(4.5 * 60 * 60 * 1000); // 4.5 hours from 10:00 to 14:30
       
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms2 = parseTimeUntil('11:00 AM');
       expect(ms2).toBe(1 * 60 * 60 * 1000); // 1 hour from 10:00 to 11:00
     });
 
     it('should handle next day if time has passed', () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms = parseTimeUntil('09:00'); // 9 AM tomorrow
       expect(ms).toBe(23 * 60 * 60 * 1000); // 23 hours until 9 AM next day
     });
 
     it('should handle midnight correctly', () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms1 = parseTimeUntil('00:00');
       expect(ms1).toBe(14 * 60 * 60 * 1000); // 14 hours until midnight
 
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms2 = parseTimeUntil('12:00 AM');
       expect(ms2).toBe(14 * 60 * 60 * 1000); // 14 hours until midnight
     });
 
     it('should handle noon correctly', () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms = parseTimeUntil('12:00 PM');
       expect(ms).toBe(2 * 60 * 60 * 1000); // 2 hours until noon
     });
@@ -155,20 +156,20 @@ describe('Time Parsing and Conditional Delays', () => {
     it('should create delay from time string', async () => {
       const promise = forDelay('500ms');
       
-      jest.advanceTimersByTime(499);
+      vi.advanceTimersByTime(499);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should work with compound time strings', async () => {
       const promise = forDelay('1s 500ms');
       
-      jest.advanceTimersByTime(1499);
+      vi.advanceTimersByTime(1499);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -176,7 +177,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const controller = new AbortController();
       const promise = forDelay('1s', { signal: controller.signal });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       controller.abort();
       
       await expect(promise).rejects.toThrow(DelayError);
@@ -185,56 +186,56 @@ describe('Time Parsing and Conditional Delays', () => {
 
   describe('untilDelay with Date', () => {
     beforeAll(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
     
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should wait until specific date', async () => {
       // beforeEach re-installs fake timers (resetting the clock), so pin it here.
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const targetDate = new Date('2024-01-01 10:00:30'); // 30 seconds later
       const promise = untilDelay(targetDate);
       
-      jest.advanceTimersByTime(29000);
+      vi.advanceTimersByTime(29000);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should resolve immediately if date is in the past', async () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const pastDate = new Date('2024-01-01 09:00:00');
       const promise = untilDelay(pastDate);
       
       // Past date should resolve immediately
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       await expect(promise).resolves.toBeUndefined();
     });
   });
 
   describe('untilDelay with time string', () => {
     beforeAll(() => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
     
     afterAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should wait until specific time', async () => {
-      jest.setSystemTime(new Date('2024-01-01 10:00:00'));
+      vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const promise = untilDelay('10:01'); // 1 minute later
       
-      jest.advanceTimersByTime(59000);
+      vi.advanceTimersByTime(59000);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
     });
   });
@@ -252,10 +253,10 @@ describe('Time Parsing and Conditional Delays', () => {
       // Initial check happens immediately
       expect(counter).toBe(1);
       
-      jest.advanceTimersByTime(100); // Second check
+      vi.advanceTimersByTime(100); // Second check
       expect(counter).toBeGreaterThanOrEqual(2);
       
-      jest.advanceTimersByTime(100); // Third check
+      vi.advanceTimersByTime(100); // Third check
       await expect(promise).resolves.toBeUndefined();
       expect(counter).toBeGreaterThanOrEqual(3);
     });
@@ -264,7 +265,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const predicate = () => { throw new Error('Predicate error'); };
       const promise = untilDelay(predicate);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await expect(promise).rejects.toThrow('Predicate error');
     });
 
@@ -273,7 +274,7 @@ describe('Time Parsing and Conditional Delays', () => {
       const predicate = () => false;
       const promise = untilDelay(predicate, { signal: controller.signal });
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       controller.abort();
       
       await expect(promise).rejects.toThrow('cancelled');
@@ -293,10 +294,10 @@ describe('Time Parsing and Conditional Delays', () => {
       // Initial check happens immediately
       expect(counter).toBe(1);
       
-      jest.advanceTimersByTime(100); // Second check
+      vi.advanceTimersByTime(100); // Second check
       expect(counter).toBeGreaterThanOrEqual(2);
       
-      jest.advanceTimersByTime(100); // Third check
+      vi.advanceTimersByTime(100); // Third check
       await expect(promise).resolves.toBeUndefined();
       expect(counter).toBeGreaterThanOrEqual(3);
     });

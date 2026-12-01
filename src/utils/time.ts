@@ -1,4 +1,4 @@
-import { DelayError, DelayErrorCode, TimeUnit } from '../types/index.js';
+import { DelayError, DelayErrorCode, type TimeUnit } from '../types/index.js';
 
 export const TIME_UNITS: Record<TimeUnit, number> = {
   ms: 1,

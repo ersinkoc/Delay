@@ -1,22 +1,23 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promiseState } from '../helpers/promise-state';
 import delay from '../../src/index.js';
 import { DelayError } from '../../src/types/index.js';
 
 describe('Delay Integration Tests', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('Main delay function', () => {
     it('should work as a function', async () => {
       const promise = delay(100);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -29,7 +30,7 @@ describe('Delay Integration Tests', () => {
         delay.days(1/864000)
       ];
 
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       
       for (const promise of promises) {
         await expect(promise).resolves.toBeUndefined();
@@ -41,14 +42,14 @@ describe('Delay Integration Tests', () => {
     it('should parse time strings', async () => {
       const promise = delay.for('100ms');
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should handle compound time strings', async () => {
       const promise = delay.for('1s 500ms');
       
-      jest.advanceTimersByTime(1500);
+      vi.advanceTimersByTime(1500);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -56,7 +57,7 @@ describe('Delay Integration Tests', () => {
       const futureDate = new Date(Date.now() + 1000);
       const promise = delay.until(futureDate);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -64,7 +65,7 @@ describe('Delay Integration Tests', () => {
       let counter = 0;
       const promise = delay.until(() => ++counter >= 3);
       
-      jest.advanceTimersByTime(200); // Should check multiple times
+      vi.advanceTimersByTime(200); // Should check multiple times
       await expect(promise).resolves.toBeUndefined();
       expect(counter).toBeGreaterThanOrEqual(3);
     });
@@ -74,7 +75,7 @@ describe('Delay Integration Tests', () => {
     it('should create cancellable delay', async () => {
       const cancellable = delay.cancellable(1000);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       cancellable.cancel();
       
       await expect(cancellable).rejects.toThrow(DelayError);
@@ -84,13 +85,13 @@ describe('Delay Integration Tests', () => {
 
   describe('Retry mechanism', () => {
     it('should retry failing functions', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Fail'))
         .mockResolvedValue('Success');
       
       const promise = delay.retry(fn, { attempts: 2, delay: 100 });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('Success');
@@ -100,18 +101,18 @@ describe('Delay Integration Tests', () => {
 
   describe('Repeat functionality', () => {
     it('should repeat function at interval', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = delay.repeat(fn, 100);
       
       // Wait for async initialization
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(2);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(3);
       
@@ -119,7 +120,7 @@ describe('Delay Integration Tests', () => {
     });
 
     it('should pause and resume repeating function', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const controller = delay.repeat(fn, 100);
       
       await Promise.resolve();
@@ -127,12 +128,12 @@ describe('Delay Integration Tests', () => {
       
       controller.pause();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(1); // Still 1, paused
       
       controller.resume();
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await Promise.resolve();
       expect(fn).toHaveBeenCalledTimes(2);
       
@@ -147,7 +148,7 @@ describe('Delay Integration Tests', () => {
       
       // With jitter, the actual delays should be slightly different
       // but both should complete within a reasonable range
-      jest.advanceTimersByTime(120);
+      vi.advanceTimersByTime(120);
       
       await expect(Promise.all([promise1, promise2])).resolves.toBeDefined();
     });
@@ -155,7 +156,7 @@ describe('Delay Integration Tests', () => {
     it('should create random delays between min and max', async () => {
       const promise = delay.between(100, 200);
       
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       await expect(promise).resolves.toBeUndefined();
     });
   });
@@ -165,7 +166,7 @@ describe('Delay Integration Tests', () => {
       const slowPromise = new Promise(resolve => setTimeout(resolve, 1000));
       const promise = delay.race([slowPromise], 500);
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       await expect(promise).rejects.toThrow('timed out');
     });
 
@@ -173,17 +174,17 @@ describe('Delay Integration Tests', () => {
       const fastPromise = Promise.resolve('fast');
       const promise = delay.minimum(fastPromise, 200);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(await promiseState(promise)).toBe('pending');
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await expect(promise).resolves.toBe('fast');
     });
   });
 
   describe('Throttle and debounce', () => {
     it('should throttle function calls', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const throttled = delay.throttle(fn, 100);
       
       throttled();
@@ -192,12 +193,12 @@ describe('Delay Integration Tests', () => {
       
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(2);
     });
 
     it('should debounce function calls', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       const debounced = delay.debounce(fn, 100);
       
       debounced();
@@ -206,7 +207,7 @@ describe('Delay Integration Tests', () => {
       
       expect(fn).not.toHaveBeenCalled();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
   });
@@ -222,10 +223,10 @@ describe('Delay Integration Tests', () => {
       ];
       
       // Batch processing happens on next tick
-      jest.advanceTimersByTime(16);
+      vi.advanceTimersByTime(16);
       
       // Then advance to complete the delays
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       
       await expect(Promise.all(promises)).resolves.toBeDefined();
     });
@@ -233,10 +234,10 @@ describe('Delay Integration Tests', () => {
 
   describe('Progress tracking', () => {
     it('should track progress during delay', async () => {
-      const onProgress = jest.fn();
+      const onProgress = vi.fn();
       const promise = delay(1000, { onProgress, progressInterval: 100 });
       
-      jest.advanceTimersByTime(300);
+      vi.advanceTimersByTime(300);
       expect(onProgress).toHaveBeenCalled();
       
       const calls = onProgress.mock.calls;
@@ -249,7 +250,7 @@ describe('Delay Integration Tests', () => {
         expect(total).toBe(1000);
       });
       
-      jest.advanceTimersByTime(700);
+      vi.advanceTimersByTime(700);
       await promise;
     });
   });
@@ -265,7 +266,7 @@ describe('Delay Integration Tests', () => {
       const controller = new AbortController();
       const promise = delay(1000, { signal: controller.signal });
       
-      jest.advanceTimersByTime(500);
+      vi.advanceTimersByTime(500);
       controller.abort();
       
       await expect(promise).rejects.toThrow(DelayError);
@@ -290,7 +291,7 @@ describe('Delay Integration Tests', () => {
       })();
       
       // Run all timers to completion
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(results).toEqual([1, 2, 3, 4]);
@@ -305,15 +306,15 @@ describe('Delay Integration Tests', () => {
         delay(50).then(() => results.push('C'))
       ];
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       await Promise.resolve(); // Let microtasks run
       expect(results).toEqual(['C']);
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       await Promise.resolve(); // Let microtasks run
       expect(results).toEqual(['C', 'A']);
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       await Promise.resolve(); // Let microtasks run
       expect(results).toEqual(['C', 'A', 'B']);
       
@@ -327,10 +328,10 @@ describe('Delay Integration Tests', () => {
         delay.cancellable(300)
       ];
       
-      jest.advanceTimersByTime(150);
+      vi.advanceTimersByTime(150);
       delays[1]?.cancel();
       
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       
       await expect(delays[0]).resolves.toBeUndefined();
       await expect(delays[1]).rejects.toThrow(DelayError);

@@ -1,10 +1,10 @@
-import { DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import { type DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
 import { validateDelay } from '../utils/validation.js';
 import { getHighResolutionTime } from '../utils/time.js';
 import {
   MAX_TIMEOUT_MS,
-  TimerHandle,
-  TimerId,
+  type TimerHandle,
+  type TimerId,
   createCancelledError,
   setLongTimeout,
   unrefTimer,

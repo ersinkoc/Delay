@@ -1,3 +1,4 @@
+import { describe, it, expect, vi } from 'vitest';
 import { 
   parseTimeString, 
   parseTimeUntil, 
@@ -266,7 +267,7 @@ describe('Time Utilities', () => {
     it('should use performance.now when available', () => {
       const originalPerformance = global.performance;
       global.performance = {
-        now: jest.fn(() => 12345.678)
+        now: vi.fn(() => 12345.678)
       } as any;
 
       const time = getHighResolutionTime();
@@ -282,7 +283,7 @@ describe('Time Utilities', () => {
       
       delete (global as any).performance;
       global.process = {
-        hrtime: jest.fn(() => [1, 500000000]) // 1.5 seconds
+        hrtime: vi.fn(() => [1, 500000000]) // 1.5 seconds
       } as any;
 
       const time = getHighResolutionTime();
@@ -300,7 +301,7 @@ describe('Time Utilities', () => {
       
       delete (global as any).performance;
       delete (global as any).process;
-      Date.now = jest.fn(() => 1640995200000);
+      Date.now = vi.fn(() => 1640995200000);
 
       const time = getHighResolutionTime();
       expect(time).toBe(1640995200000);

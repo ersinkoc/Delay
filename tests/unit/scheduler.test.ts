@@ -1,10 +1,11 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 // Mock declarations must come before imports
-jest.mock('../../src/core/delay', () => ({
-  createBasicDelay: jest.fn()
+vi.mock('../../src/core/delay', () => ({
+  createBasicDelay: vi.fn()
 }));
 
-jest.mock('../../src/utils/time', () => ({
-  getHighResolutionTime: jest.fn()
+vi.mock('../../src/utils/time', () => ({
+  getHighResolutionTime: vi.fn()
 }));
 
 import {
@@ -17,20 +18,20 @@ import * as delayModule from '../../src/core/delay';
 import * as timeModule from '../../src/utils/time';
 
 // Get the mocked functions
-const createBasicDelay = delayModule.createBasicDelay as jest.Mock;
-const getHighResolutionTime = timeModule.getHighResolutionTime as jest.Mock;
+const createBasicDelay = delayModule.createBasicDelay as Mock;
+const getHighResolutionTime = timeModule.getHighResolutionTime as Mock;
 
 describe('Scheduler', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.useFakeTimers();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
     createBasicDelay.mockResolvedValue(undefined);
     getHighResolutionTime.mockReturnValue(0);
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
     // Force garbage collection if available
     if (global.gc) {
       global.gc();
@@ -55,7 +56,7 @@ describe('Scheduler', () => {
         scheduler.add(100)
       ];
 
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(1);
       expect(createBasicDelay).toHaveBeenCalledWith(100);
@@ -72,7 +73,7 @@ describe('Scheduler', () => {
         scheduler.add(100)
       ];
 
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
       
@@ -82,15 +83,15 @@ describe('Scheduler', () => {
     it('should group delays within batch window', async () => {
       const scheduler = createBatchScheduler({ batchWindow: 50 });
       
-      scheduler.add(100);
+      void scheduler.add(100);
       
-      jest.advanceTimersByTime(25);
-      scheduler.add(100);
+      vi.advanceTimersByTime(25);
+      void scheduler.add(100);
       
-      jest.advanceTimersByTime(100);
-      scheduler.add(100);
+      vi.advanceTimersByTime(100);
+      void scheduler.add(100);
 
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
     });
@@ -104,7 +105,7 @@ describe('Scheduler', () => {
         scheduler.add(100)
       ];
 
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
       expect(createBasicDelay).toHaveBeenCalledWith(100);
@@ -121,7 +122,7 @@ describe('Scheduler', () => {
       
       scheduler.flush();
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await Promise.all([promise1, promise2]);
       
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
@@ -149,7 +150,7 @@ describe('Scheduler', () => {
       const promise = scheduler.add(100);
       
       // Process the batch
-      jest.runAllTimers();
+      vi.runAllTimers();
       
       await expect(promise).rejects.toThrow('Batch error');
     });
@@ -173,7 +174,7 @@ describe('Scheduler', () => {
       const promise = preciseDelay(100);
       
       // Simulate the drift correction loop
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       await promise;
       
@@ -192,7 +193,7 @@ describe('Scheduler', () => {
       
       const promise = preciseDelay(1);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(getHighResolutionTime).toHaveBeenCalled();
@@ -209,7 +210,7 @@ describe('Scheduler', () => {
       });
       
       const promise = preciseDelay(200);
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(createBasicDelay).toHaveBeenCalled();
@@ -222,7 +223,7 @@ describe('Scheduler', () => {
       
       const promise = scheduler.schedule(100);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(createBasicDelay).toHaveBeenCalledWith(100);
@@ -234,7 +235,7 @@ describe('Scheduler', () => {
       const promise1 = scheduler.schedule(100);
       const promise2 = scheduler.schedule(200);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await Promise.all([promise1, promise2]);
       
       expect(createBasicDelay).toHaveBeenCalledWith(100);
@@ -244,12 +245,12 @@ describe('Scheduler', () => {
     it('should flush pending delays', async () => {
       const scheduler = new DelayScheduler();
       
-      scheduler.schedule(100);
-      scheduler.schedule(200);
+      void scheduler.schedule(100);
+      void scheduler.schedule(200);
       
       scheduler.flush();
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       expect(createBasicDelay).toHaveBeenCalled();
     });
@@ -269,11 +270,11 @@ describe('Scheduler', () => {
 
   describe('createDriftCompensatedTimer', () => {
     it('should compensate for timer drift', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 1000);
       
       // Simulate drift
-      jest.advanceTimersByTime(1005);
+      vi.advanceTimersByTime(1005);
       
       expect(callback).toHaveBeenCalledTimes(1);
       
@@ -281,32 +282,32 @@ describe('Scheduler', () => {
     });
 
     it('should handle stop', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       stop();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).not.toHaveBeenCalled();
     });
 
     it('should execute callback multiple times', () => {
       getHighResolutionTime.mockImplementation(() => Date.now());
       
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
       // First tick
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(1);
       
       // Second tick
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(2);
       
       // Third tick
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(3);
       
       stop();

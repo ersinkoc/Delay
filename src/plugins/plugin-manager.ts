@@ -1,8 +1,8 @@
 import {
-  DelayPlugin,
-  DelayInstance,
-  DelayOptions,
-  DelayFunction,
+  type DelayPlugin,
+  type DelayInstance,
+  type DelayOptions,
+  type DelayFunction,
   DelayError,
   DelayErrorCode,
 } from '../types/index.js';

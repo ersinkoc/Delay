@@ -1,6 +1,7 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getError } from '../helpers/get-error';
-jest.mock('../../src/core/delay', () => ({
-  createBasicDelay: jest.fn((ms: number) => {
+vi.mock('../../src/core/delay', () => ({
+  createBasicDelay: vi.fn((ms: number) => {
     return new Promise(resolve => {
       setTimeout(resolve, ms);
     });
@@ -17,17 +18,17 @@ import { DelayError } from '../../src/types/index.js';
 
 describe('Retry Mechanism', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   describe('retryDelay', () => {
     it('should succeed on first attempt if function succeeds', async () => {
-      const fn = jest.fn().mockResolvedValue('success');
+      const fn = vi.fn().mockResolvedValue('success');
       
       const promise = retryDelay(fn, { attempts: 3, delay: 100 });
       const result = await promise;
@@ -37,7 +38,7 @@ describe('Retry Mechanism', () => {
     });
 
     it('should retry on failure', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockRejectedValueOnce(new Error('Second failure'))
         .mockResolvedValue('success');
@@ -45,7 +46,7 @@ describe('Retry Mechanism', () => {
       const promise = retryDelay(fn, { attempts: 3, delay: 100 });
       
       // First attempt fails immediately
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       const result = await promise;
       expect(result).toBe('success');
@@ -53,7 +54,7 @@ describe('Retry Mechanism', () => {
     });
 
     it('should fail after exhausting all attempts', async () => {
-      const fn = jest.fn().mockRejectedValue(new Error('Always fails'));
+      const fn = vi.fn().mockRejectedValue(new Error('Always fails'));
       
       const promise = retryDelay(fn, { attempts: 3, delay: 100 });
       
@@ -61,7 +62,7 @@ describe('Retry Mechanism', () => {
       await expect(
         Promise.all([
           promise,
-          jest.runAllTimersAsync()
+          vi.runAllTimersAsync()
         ])
       ).rejects.toThrow(DelayError);
       
@@ -69,11 +70,11 @@ describe('Retry Mechanism', () => {
     });
 
     it('should call onRetry callback on each retry', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockResolvedValue('success');
       
-      const onRetry = jest.fn();
+      const onRetry = vi.fn();
       
       const promise = retryDelay(fn, { 
         attempts: 3, 
@@ -81,7 +82,7 @@ describe('Retry Mechanism', () => {
         onRetry 
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(onRetry).toHaveBeenCalledTimes(1);
@@ -92,15 +93,15 @@ describe('Retry Mechanism', () => {
     });
 
     it('should handle onRetry callback errors gracefully', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockResolvedValue('success');
       
-      const onRetry = jest.fn().mockImplementation(() => {
+      const onRetry = vi.fn().mockImplementation(() => {
         throw new Error('Callback error');
       });
       
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       
       const promise = retryDelay(fn, { 
         attempts: 3, 
@@ -108,7 +109,7 @@ describe('Retry Mechanism', () => {
         onRetry 
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -118,12 +119,12 @@ describe('Retry Mechanism', () => {
     });
 
     it('should respect retryIf condition', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Retryable error'))
         .mockRejectedValueOnce(new Error('Non-retryable error'))
         .mockResolvedValue('success');
       
-      const retryIf = jest.fn((error: Error) => 
+      const retryIf = vi.fn((error: Error) => 
         error.message.includes('Retryable')
       );
       
@@ -137,7 +138,7 @@ describe('Retry Mechanism', () => {
       await expect(
         Promise.all([
           promise,
-          jest.runAllTimersAsync()
+          vi.runAllTimersAsync()
         ])
       ).rejects.toThrow('Non-retryable error');
       
@@ -146,19 +147,19 @@ describe('Retry Mechanism', () => {
     });
 
     it('should use delay function when provided', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockRejectedValueOnce(new Error('Second failure'))
         .mockResolvedValue('success');
       
-      const delayFn = jest.fn((attempt: number) => attempt * 100);
+      const delayFn = vi.fn((attempt: number) => attempt * 100);
       
       const promise = retryDelay(fn, { 
         attempts: 3, 
         delay: delayFn 
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(delayFn).toHaveBeenCalledWith(1);
@@ -166,7 +167,7 @@ describe('Retry Mechanism', () => {
     });
 
     it('should handle linear backoff', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockRejectedValueOnce(new Error('Second failure'))
         .mockResolvedValue('success');
@@ -177,14 +178,14 @@ describe('Retry Mechanism', () => {
         backoff: 'linear'
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(fn).toHaveBeenCalledTimes(3);
     });
 
     it('should handle exponential backoff', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockRejectedValueOnce(new Error('Second failure'))
         .mockResolvedValue('success');
@@ -196,14 +197,14 @@ describe('Retry Mechanism', () => {
         backoffFactor: 2
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(fn).toHaveBeenCalledTimes(3);
     });
 
     it('should respect maxDelay', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('First failure'))
         .mockRejectedValueOnce(new Error('Second failure'))
         .mockResolvedValue('success');
@@ -216,20 +217,20 @@ describe('Retry Mechanism', () => {
         maxDelay: 500
       });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       await promise;
       
       expect(fn).toHaveBeenCalledTimes(3);
     });
 
     it('should work with async functions', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('Async error'));
       fn.mockResolvedValueOnce('success');
       
       const promise = retryDelay(fn, { attempts: 2, delay: 100 });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -237,7 +238,7 @@ describe('Retry Mechanism', () => {
     });
 
     it('should work with synchronous functions', async () => {
-      const fn = jest.fn() as jest.MockedFunction<() => string>;
+      const fn = vi.fn<() => string>();
       
       // Set up the mock implementations
       fn.mockImplementationOnce(() => { throw new Error('Sync error'); });
@@ -245,14 +246,14 @@ describe('Retry Mechanism', () => {
       
       const promise = retryDelay(fn, { attempts: 2, delay: 100 });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
     });
 
     it('should handle non-Error rejections', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce('String error')
         .mockRejectedValueOnce(42)
         .mockRejectedValueOnce(null)
@@ -260,7 +261,7 @@ describe('Retry Mechanism', () => {
       
       const promise = retryDelay(fn, { attempts: 4, delay: 100 });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -270,7 +271,7 @@ describe('Retry Mechanism', () => {
 
   describe('Input validation', () => {
     it('should validate retry options', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       await expect(retryDelay(fn, null as any)).rejects.toThrow(DelayError);
       await expect(retryDelay(fn, { attempts: 0, delay: 100 })).rejects.toThrow(DelayError);
@@ -287,13 +288,13 @@ describe('Retry Mechanism', () => {
 
   describe('Convenience functions', () => {
     it('should work with retryWithExponentialBackoff', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Failure'))
         .mockResolvedValue('success');
       
       const promise = retryWithExponentialBackoff(fn, 3, 100, 1000);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -301,13 +302,13 @@ describe('Retry Mechanism', () => {
     });
 
     it('should work with retryWithLinearBackoff', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Failure'))
         .mockResolvedValue('success');
       
       const promise = retryWithLinearBackoff(fn, 3, 100, 1000);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -322,13 +323,13 @@ describe('Retry Mechanism', () => {
         backoffFactor: 3
       });
 
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Failure'))
         .mockResolvedValue('success');
       
       const promise = retryWithDefaults(fn);
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -342,14 +343,14 @@ describe('Retry Mechanism', () => {
         backoff: 'linear'
       });
 
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Failure'))
         .mockResolvedValue('success');
       
       // Override the attempts
       const promise = retryWithDefaults(fn, { attempts: 2 });
       
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       const result = await promise;
       
       expect(result).toBe('success');
@@ -359,7 +360,7 @@ describe('Retry Mechanism', () => {
 
   describe('Edge cases', () => {
     it('should handle zero delay between retries', async () => {
-      const fn = jest.fn()
+      const fn = vi.fn()
         .mockRejectedValueOnce(new Error('Failure'))
         .mockResolvedValue('success');
       
@@ -371,7 +372,7 @@ describe('Retry Mechanism', () => {
     });
 
     it('should handle single attempt', async () => {
-      const fn = jest.fn().mockRejectedValue(new Error('Failure'));
+      const fn = vi.fn().mockRejectedValue(new Error('Failure'));
       
       const promise = retryDelay(fn, { attempts: 1, delay: 100 });
       
@@ -381,7 +382,7 @@ describe('Retry Mechanism', () => {
 
     it('should preserve original error type in DelayError', async () => {
       const originalError = new TypeError('Original error');
-      const fn = jest.fn().mockRejectedValue(originalError);
+      const fn = vi.fn().mockRejectedValue(originalError);
       
       const promise = retryDelay(fn, { attempts: 1, delay: 100 });
       

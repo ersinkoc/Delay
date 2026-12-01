@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- The package is now `"type": "module"` and is built with tsup into a single bundled
+  file per format: `dist/index.js` (ESM) with `dist/index.d.ts`, and `dist/index.cjs`
+  (CommonJS) with `dist/index.d.cts`. `import` and `require` of `@oxog/delay` (and
+  `@oxog/delay/package.json`) work as before and expose the same exports, names and
+  default-export methods.
+- `main` is now `./dist/index.cjs`, `module` `./dist/index.js` and `types`
+  `./dist/index.d.cts`. The previous per-module files under `dist/esm/` and
+  `dist/cjs/` are no longer shipped; they were never reachable through the
+  `exports` map, so only tools that ignore `exports` and deep-import them are affected.
+- `"sideEffects": false` is declared, so bundlers can drop unused exports.
+
+### Internal
+- Tests run on vitest 4 instead of jest; lint is ESLint 10 with typescript-eslint
+  recommended-type-checked; tooling follows the shared @oxog standard
+  (managed CI, Trusted Publishing release workflow, packed-archive checks with
+  publint and Are The Types Wrong).
+- The CommonJS examples were renamed to `.cjs` and load `dist/index.cjs`.
+
 ## [1.1.0] - 2026-11-30
 
 This release also contains fixes from the source tree that were never published

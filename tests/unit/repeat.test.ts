@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { 
   createRepeatDelay, 
   createIntervalDelay,
@@ -7,32 +8,32 @@ import { DelayError } from '../../src/types/index';
 
 describe('Repeat Functionality', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('createRepeatDelay', () => {
     it('should execute function immediately and then at intervals', async () => {
-      const fn = jest.fn().mockResolvedValue('result');
+      const fn = vi.fn().mockResolvedValue('result');
       
       const controller = createRepeatDelay(fn, 1000);
       
       // Let any async operations complete
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       const initialCalls = fn.mock.calls.length;
       
       // Advance time and run all pending timers
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       const callsAfterFirst = fn.mock.calls.length;
       expect(callsAfterFirst).toBeGreaterThan(initialCalls);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       const callsAfterSecond = fn.mock.calls.length;
       expect(callsAfterSecond).toBeGreaterThan(callsAfterFirst);
       
@@ -40,7 +41,7 @@ describe('Repeat Functionality', () => {
     });
 
     it('should handle async functions', async () => {
-      const fn = jest.fn(async () => {
+      const fn = vi.fn(async () => {
         await new Promise(resolve => setTimeout(resolve, 100));
         return 'async result';
       });
@@ -49,16 +50,16 @@ describe('Repeat Functionality', () => {
       
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       expect(fn).toHaveBeenCalledTimes(2);
       
       controller.stop();
     });
 
     it('should continue execution even if function throws', async () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-      const fn = jest.fn(() => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const fn = vi.fn(() => {
         throw new Error('Function error');
       });
       
@@ -68,7 +69,7 @@ describe('Repeat Functionality', () => {
       expect(consoleSpy).toHaveBeenCalledWith('Error in repeat function:', expect.any(Error));
       
       // Should continue despite error
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(2);
       expect(consoleSpy).toHaveBeenCalledTimes(2);
       
@@ -77,43 +78,43 @@ describe('Repeat Functionality', () => {
     });
 
     it('should stop execution when stop is called', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createRepeatDelay(fn, 1000);
       expect(fn).toHaveBeenCalledTimes(1);
       
       controller.stop();
       
-      jest.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(2000);
       expect(fn).toHaveBeenCalledTimes(1); // No additional calls
     });
 
     it('should pause and resume execution', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createRepeatDelay(fn, 1000);
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       const initialCalls = fn.mock.calls.length;
       
       controller.pause();
       expect(controller.isPaused()).toBe(true);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       expect(fn).toHaveBeenCalledTimes(initialCalls); // Paused, no new calls
       
       controller.resume();
       expect(controller.isPaused()).toBe(false);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       expect(fn.mock.calls.length).toBeGreaterThan(initialCalls); // Resumed, new call
       
       controller.stop();
     });
 
     it('should report correct status', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createRepeatDelay(fn, 1000);
       
@@ -140,7 +141,7 @@ describe('Repeat Functionality', () => {
     });
 
     it('should validate interval parameter', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       expect(() => createRepeatDelay(fn, -1000)).toThrow(DelayError);
       expect(() => createRepeatDelay(fn, 'invalid' as any)).toThrow(DelayError);
@@ -148,20 +149,20 @@ describe('Repeat Functionality', () => {
     });
 
     it('should handle zero interval', async () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createRepeatDelay(fn, 0);
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(0);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(0);
+      await vi.runOnlyPendingTimersAsync();
       expect(fn).toHaveBeenCalledTimes(2);
       
       controller.stop();
     });
 
     it('should not execute after stop even if timer fires', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createRepeatDelay(fn, 1000);
       expect(fn).toHaveBeenCalledTimes(1);
@@ -170,56 +171,56 @@ describe('Repeat Functionality', () => {
       controller.stop();
       
       // Even if timer somehow fires, function shouldn't be called
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('createIntervalDelay', () => {
     it('should execute function at regular intervals', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createIntervalDelay(fn, 1000);
       
       // No immediate execution for interval-based
       expect(fn).toHaveBeenCalledTimes(0);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(2);
       
       controller.stop();
     });
 
     it('should handle async functions', async () => {
-      const fn = jest.fn(async () => {
+      const fn = vi.fn(async () => {
         await new Promise(resolve => setTimeout(resolve, 100));
         return 'async result';
       });
       
       const controller = createIntervalDelay(fn, 1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
       
       controller.stop();
     });
 
     it('should continue execution even if function throws', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-      const fn = jest.fn(() => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const fn = vi.fn(() => {
         throw new Error('Function error');
       });
       
       const controller = createIntervalDelay(fn, 1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
       expect(consoleSpy).toHaveBeenCalledWith('Error in interval function:', expect.any(Error));
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(2);
       
       controller.stop();
@@ -227,34 +228,34 @@ describe('Repeat Functionality', () => {
     });
 
     it('should respect pause/resume state', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createIntervalDelay(fn, 1000);
       
       controller.pause();
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(0); // Paused, no execution
       
       controller.resume();
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1); // Resumed, executes
       
       controller.stop();
     });
 
     it('should stop execution when stop is called', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       const controller = createIntervalDelay(fn, 1000);
       
-      jest.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
       
       controller.stop();
       
-      jest.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(2000);
       expect(fn).toHaveBeenCalledTimes(1); // No additional calls
     });
 
@@ -263,7 +264,7 @@ describe('Repeat Functionality', () => {
     });
 
     it('should validate interval parameter', () => {
-      const fn = jest.fn();
+      const fn = vi.fn();
       
       expect(() => createIntervalDelay(fn, -1000)).toThrow(DelayError);
     });
@@ -272,8 +273,8 @@ describe('Repeat Functionality', () => {
   describe('RepeatManager', () => {
     it('should manage multiple repeat controllers', () => {
       const manager = new RepeatManager();
-      const fn1 = jest.fn();
-      const fn2 = jest.fn();
+      const fn1 = vi.fn();
+      const fn2 = vi.fn();
       
       const controller1 = createRepeatDelay(fn1, 1000);
       const controller2 = createRepeatDelay(fn2, 2000);
@@ -292,14 +293,14 @@ describe('Repeat Functionality', () => {
 
     it('should pause and resume all controllers', async () => {
       const manager = new RepeatManager();
-      const fn1 = jest.fn();
-      const fn2 = jest.fn();
+      const fn1 = vi.fn();
+      const fn2 = vi.fn();
       
       const controller1 = createRepeatDelay(fn1, 1000);
       const controller2 = createRepeatDelay(fn2, 1000);
       
       // Wait for initial calls to complete
-      await jest.runOnlyPendingTimersAsync();
+      await vi.runOnlyPendingTimersAsync();
       const initialCalls1 = fn1.mock.calls.length;
       const initialCalls2 = fn2.mock.calls.length;
       
@@ -311,8 +312,8 @@ describe('Repeat Functionality', () => {
       expect(controller1.isPaused()).toBe(true);
       expect(controller2.isPaused()).toBe(true);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       
       // Functions should not be called when paused
       expect(fn1).toHaveBeenCalledTimes(initialCalls1); // Only initial calls
@@ -323,8 +324,8 @@ describe('Repeat Functionality', () => {
       expect(controller1.isPaused()).toBe(false);
       expect(controller2.isPaused()).toBe(false);
       
-      jest.advanceTimersByTime(1000);
-      await jest.runOnlyPendingTimersAsync();
+      vi.advanceTimersByTime(1000);
+      await vi.runOnlyPendingTimersAsync();
       
       expect(fn1.mock.calls.length).toBeGreaterThan(initialCalls1);
       expect(fn2.mock.calls.length).toBeGreaterThan(initialCalls2);
@@ -334,8 +335,8 @@ describe('Repeat Functionality', () => {
 
     it('should cleanup stopped controllers', () => {
       const manager = new RepeatManager();
-      const fn1 = jest.fn();
-      const fn2 = jest.fn();
+      const fn1 = vi.fn();
+      const fn2 = vi.fn();
       
       const controller1 = createRepeatDelay(fn1, 1000);
       const controller2 = createRepeatDelay(fn2, 1000);
@@ -375,12 +376,12 @@ describe('Repeat Functionality', () => {
       
       expect(manager.getActiveCount()).toBe(0);
       
-      const controller1 = createRepeatDelay(jest.fn(), 1000);
+      const controller1 = createRepeatDelay(vi.fn(), 1000);
       manager.add(controller1);
       
       expect(manager.getActiveCount()).toBe(1);
       
-      const controller2 = createRepeatDelay(jest.fn(), 1000);
+      const controller2 = createRepeatDelay(vi.fn(), 1000);
       manager.add(controller2);
       
       expect(manager.getActiveCount()).toBe(2);

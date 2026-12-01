@@ -1,10 +1,10 @@
 /**
  * Performance Benchmark for @oxog/delay
  * Tests various delay operations for performance characteristics
- * Run with: node examples/advanced-usage/performance-benchmark.js
+ * Run with: node examples/advanced-usage/performance-benchmark.cjs
  */
 
-const delay = require('../../dist/cjs/index.js').default;
+const delay = require('../../dist/index.cjs').default;
 const { performance } = require('perf_hooks');
 
 class PerformanceBenchmark {

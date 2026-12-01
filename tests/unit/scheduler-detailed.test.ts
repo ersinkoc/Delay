@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   createBatchScheduler,
   preciseDelay,
@@ -7,12 +8,12 @@ import {
 
 describe('Batch Scheduler', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.useRealTimers();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   describe('createBatchScheduler', () => {
@@ -38,10 +39,10 @@ describe('Batch Scheduler', () => {
       const promise2 = scheduler.add(200);
       
       // Advance batch window to trigger processing
-      jest.advanceTimersByTime(16);
+      vi.advanceTimersByTime(16);
       
       // Advance delay times
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       
       await Promise.all([promise1, promise2]);
     });
@@ -56,8 +57,8 @@ describe('Batch Scheduler', () => {
         scheduler.add(100)  // Same duration, should be grouped
       ];
       
-      jest.advanceTimersByTime(16); // Trigger batch processing
-      jest.advanceTimersByTime(200); // Complete all delays
+      vi.advanceTimersByTime(16); // Trigger batch processing
+      vi.advanceTimersByTime(200); // Complete all delays
       
       await Promise.all(promises);
     });
@@ -73,7 +74,7 @@ describe('Batch Scheduler', () => {
       ];
       
       // Run all timers to process all batches
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       await Promise.all(promises);
     });
@@ -83,12 +84,12 @@ describe('Batch Scheduler', () => {
       
       // Mock createBasicDelay to throw error
       const originalModule = await import('../../src/core/delay');
-      const mockCreateBasicDelay = jest.spyOn(originalModule, 'createBasicDelay')
+      const mockCreateBasicDelay = vi.spyOn(originalModule, 'createBasicDelay')
         .mockRejectedValueOnce(new Error('Test error'));
       
       const promise = scheduler.add(100);
       
-      jest.advanceTimersByTime(16); // Trigger batch processing
+      vi.advanceTimersByTime(16); // Trigger batch processing
       
       await expect(promise).rejects.toThrow('Test error');
       
@@ -103,7 +104,7 @@ describe('Batch Scheduler', () => {
       // Don't wait for batch window, flush immediately
       scheduler.flush();
       
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       await promise;
     });
 
@@ -124,7 +125,7 @@ describe('Batch Scheduler', () => {
     it('should handle multiple flush calls', () => {
       const scheduler = createBatchScheduler();
       
-      scheduler.add(100);
+      void scheduler.add(100);
       scheduler.flush();
       scheduler.flush(); // Should not throw
     });
@@ -146,13 +147,13 @@ describe('Batch Scheduler', () => {
       const promise1 = scheduler.add(100);
       
       // Start processing
-      jest.advanceTimersByTime(16);
+      vi.advanceTimersByTime(16);
       
       // Add more items while processing
       const promise2 = scheduler.add(200);
       
       // Should not create duplicate batch timeout
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       await Promise.all([promise1, promise2]);
     });
@@ -173,7 +174,7 @@ describe('Batch Scheduler', () => {
       const promise2 = scheduler.add(100);
       
       // Run all timers to completion
-      await jest.runAllTimersAsync();
+      await vi.runAllTimersAsync();
       
       await Promise.all([promise1, promise2]);
     });
@@ -181,7 +182,7 @@ describe('Batch Scheduler', () => {
 
   describe('preciseDelay', () => {
     beforeEach(() => {
-      jest.useRealTimers(); // preciseDelay needs real timing for precision
+      vi.useRealTimers(); // preciseDelay needs real timing for precision
     });
 
     it('should delay for short durations using busy wait', async () => {
@@ -213,11 +214,11 @@ describe('Batch Scheduler', () => {
 
   describe('DelayScheduler', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should create a delay scheduler instance', () => {
@@ -230,8 +231,8 @@ describe('Batch Scheduler', () => {
       
       const promise = scheduler.schedule(100);
       
-      jest.advanceTimersByTime(16); // Batch window
-      jest.advanceTimersByTime(100); // Delay time
+      vi.advanceTimersByTime(16); // Batch window
+      vi.advanceTimersByTime(100); // Delay time
       
       await promise;
     });
@@ -239,7 +240,7 @@ describe('Batch Scheduler', () => {
     it('should flush pending delays', () => {
       const scheduler = new DelayScheduler();
       
-      scheduler.schedule(100);
+      void scheduler.schedule(100);
       scheduler.flush(); // Should not throw
     });
 
@@ -255,60 +256,60 @@ describe('Batch Scheduler', () => {
 
   describe('createDriftCompensatedTimer', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should create a drift compensated timer', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
       expect(typeof stop).toBe('function');
       expect(callback).not.toHaveBeenCalled();
       
       // First tick
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(1);
       
       // Second tick
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(2);
       
       stop();
     });
 
     it('should compensate for drift', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
       // Simulate some processing time/drift
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).toHaveBeenCalledTimes(1);
       
       // Advance by the full interval to trigger next call
-      jest.advanceTimersByTime(100); // Should trigger next call
+      vi.advanceTimersByTime(100); // Should trigger next call
       expect(callback).toHaveBeenCalledTimes(2);
       
       stop();
     });
 
     it('should stop the timer when stop function is called', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
-      jest.advanceTimersByTime(50);
+      vi.advanceTimersByTime(50);
       stop();
       
       // Should not execute callback after stop
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       expect(callback).not.toHaveBeenCalled();
     });
 
     it('should handle multiple stop calls', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 100);
       
       stop();
@@ -316,25 +317,25 @@ describe('Batch Scheduler', () => {
     });
 
     it('should handle zero interval', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 0);
       
-      jest.advanceTimersByTime(0);
+      vi.advanceTimersByTime(0);
       expect(callback).toHaveBeenCalledTimes(1);
       
       stop();
     });
 
     it('should ensure minimum interval of 0', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       const stop = createDriftCompensatedTimer(callback, 10);
       
       // First call
-      jest.advanceTimersByTime(10);
+      vi.advanceTimersByTime(10);
       expect(callback).toHaveBeenCalledTimes(1);
       
       // Even with high drift, should not go negative
-      jest.advanceTimersByTime(10); // Full interval advancement
+      vi.advanceTimersByTime(10); // Full interval advancement
       expect(callback).toHaveBeenCalledTimes(2);
       
       stop();
