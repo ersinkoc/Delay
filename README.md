@@ -285,12 +285,12 @@ throttledSave();  // Coalesced: runs once when the 1s window ends (trailing call
 // Debounce function calls
 const debouncedSearch = delay.debounce(performSearch, 300);
 debouncedSearch('query1');  // Cancelled
-debouncedSearch('query2');  // Cancelled  
-debouncedSearch('query3');  // Executes after 300ms
+debouncedSearch('query2');  // Cancelled
+debouncedSearch('query3');  // Executes after 300ms (or right away with flush())
 
-// Cancel or flush
-debouncedSearch.cancel();
-debouncedSearch.flush();
+// Run the pending call now, or drop it
+debouncedSearch.flush();    // performSearch('query3') runs immediately
+debouncedSearch.cancel();   // nothing is pending any more
 ```
 
 ### Browser Utilities

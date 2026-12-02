@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Documentation
+- README: the debounce example called `cancel()` and then `flush()` right after
+  `debouncedSearch('query3')`, so `query3` never ran although the comment said it would. It now
+  shows `flush()` running the pending call immediately and `cancel()` with nothing left to drop.
+- `tests/readme/readme-examples.test.ts` runs every README example verbatim on a fake clock
+  (hours, days and the 2030 date included) and checks the output the README shows; a drift
+  guard fails when a README code block changes without the test.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added
