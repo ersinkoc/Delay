@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Documentation
 - README: the debounce example called `cancel()` and then `flush()` right after
   `debouncedSearch('query3')`, so `query3` never ran although the comment said it would. It now
