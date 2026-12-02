@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Added
 - **`delay.retry()` accepts an `AbortSignal`** (`{ signal }`), with the same behaviour as
   `delay(ms, { signal })`: an already-aborted signal rejects before the first attempt, and
