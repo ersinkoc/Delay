@@ -1,17 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 // Mock declarations must come before imports
 vi.mock('../../src/core/delay', () => ({
-  createBasicDelay: vi.fn()
+  createBasicDelay: vi.fn(),
 }));
 
 vi.mock('../../src/utils/time', () => ({
-  getHighResolutionTime: vi.fn()
+  getHighResolutionTime: vi.fn(),
 }));
 
-import {
-  createBatchScheduler,
-  preciseDelay
-} from '../../src/core/scheduler';
+import { createBatchScheduler, preciseDelay } from '../../src/core/scheduler';
 import * as delayModule from '../../src/core/delay';
 import * as timeModule from '../../src/utils/time';
 
@@ -48,11 +45,7 @@ describe('Scheduler', () => {
       const scheduler = createBatchScheduler();
       createBasicDelay.mockResolvedValue(undefined);
 
-      const promises = [
-        scheduler.add(100),
-        scheduler.add(100),
-        scheduler.add(100)
-      ];
+      const promises = [scheduler.add(100), scheduler.add(100), scheduler.add(100)];
 
       await vi.runAllTimersAsync();
 
@@ -64,28 +57,24 @@ describe('Scheduler', () => {
 
     it('should respect maxBatchSize', async () => {
       const scheduler = createBatchScheduler({ maxBatchSize: 2 });
-      
-      const promises = [
-        scheduler.add(100),
-        scheduler.add(100),
-        scheduler.add(100)
-      ];
+
+      const promises = [scheduler.add(100), scheduler.add(100), scheduler.add(100)];
 
       await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
-      
+
       await Promise.all(promises);
     });
 
     it('should group delays within batch window', async () => {
       const scheduler = createBatchScheduler({ batchWindow: 50 });
-      
+
       void scheduler.add(100);
-      
+
       vi.advanceTimersByTime(25);
       void scheduler.add(100);
-      
+
       vi.advanceTimersByTime(100);
       void scheduler.add(100);
 
@@ -96,47 +85,43 @@ describe('Scheduler', () => {
 
     it('should handle different delay durations separately', async () => {
       const scheduler = createBatchScheduler();
-      
-      const promises = [
-        scheduler.add(100),
-        scheduler.add(200),
-        scheduler.add(100)
-      ];
+
+      const promises = [scheduler.add(100), scheduler.add(200), scheduler.add(100)];
 
       await vi.runAllTimersAsync();
 
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
       expect(createBasicDelay).toHaveBeenCalledWith(100);
       expect(createBasicDelay).toHaveBeenCalledWith(200);
-      
+
       await Promise.all(promises);
     });
 
     it('should flush pending batches', async () => {
       const scheduler = createBatchScheduler();
-      
+
       const promise1 = scheduler.add(100);
       const promise2 = scheduler.add(200);
-      
+
       scheduler.flush();
-      
+
       await vi.runAllTimersAsync();
       await Promise.all([promise1, promise2]);
-      
+
       expect(createBasicDelay).toHaveBeenCalledTimes(2);
     });
 
     it('should clear pending batches', async () => {
       const scheduler = createBatchScheduler();
-      
+
       const promise1 = scheduler.add(100);
       const promise2 = scheduler.add(200);
-      
+
       scheduler.clear();
-      
+
       await expect(promise1).rejects.toThrow('Batch scheduler cleared');
       await expect(promise2).rejects.toThrow('Batch scheduler cleared');
-      
+
       expect(createBasicDelay).not.toHaveBeenCalled();
     });
 
@@ -144,12 +129,12 @@ describe('Scheduler', () => {
       const scheduler = createBatchScheduler();
       const error = new Error('Batch error');
       createBasicDelay.mockRejectedValueOnce(error);
-      
+
       const promise = scheduler.add(100);
-      
+
       // Process the batch
       vi.runAllTimers();
-      
+
       await expect(promise).rejects.toThrow('Batch error');
     });
   });
@@ -160,8 +145,8 @@ describe('Scheduler', () => {
       getHighResolutionTime.mockImplementation(() => {
         callCount++;
         // Return values that will exit the busy wait loop quickly
-        if (callCount === 1) return 0;  // Start time
-        if (callCount === 2) return 5;  // First check
+        if (callCount === 1) return 0; // Start time
+        if (callCount === 2) return 5; // First check
         if (callCount === 3) return 10; // Second check
         if (callCount === 4) return 95; // Near end
         return 100; // Exit condition for busy wait
@@ -170,12 +155,12 @@ describe('Scheduler', () => {
 
     it('should use high resolution timing for precise delays', async () => {
       const promise = preciseDelay(100);
-      
+
       // Simulate the drift correction loop
       await vi.runAllTimersAsync();
-      
+
       await promise;
-      
+
       expect(getHighResolutionTime).toHaveBeenCalled();
       expect(createBasicDelay).toHaveBeenCalled();
     });
@@ -188,12 +173,12 @@ describe('Scheduler', () => {
         if (callCount === 1) return 0;
         return 1; // Exit immediately
       });
-      
+
       const promise = preciseDelay(1);
-      
+
       await vi.runAllTimersAsync();
       await promise;
-      
+
       expect(getHighResolutionTime).toHaveBeenCalled();
     });
 
@@ -206,11 +191,11 @@ describe('Scheduler', () => {
         if (callCount === 2) return 50;
         return 200; // Exit condition
       });
-      
+
       const promise = preciseDelay(200);
       await vi.runAllTimersAsync();
       await promise;
-      
+
       expect(createBasicDelay).toHaveBeenCalled();
     });
   });

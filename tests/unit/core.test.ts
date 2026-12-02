@@ -18,20 +18,20 @@ describe('Core Delay Functionality', () => {
   describe('createBasicDelay', () => {
     it('should resolve after specified milliseconds', async () => {
       const promise = createBasicDelay(1000);
-      
+
       vi.advanceTimersByTime(999);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should resolve immediately for zero delay', async () => {
       const promise = createBasicDelay(0);
-      
+
       // Allow any immediate promises to resolve
       await vi.runOnlyPendingTimersAsync();
-      
+
       await expect(promise).resolves.toBeUndefined();
     });
 
@@ -53,10 +53,10 @@ describe('Core Delay Functionality', () => {
     it('should handle AbortSignal cancellation', async () => {
       const controller = new AbortController();
       const promise = createBasicDelay(1000, { signal: controller.signal });
-      
+
       vi.advanceTimersByTime(500);
       controller.abort();
-      
+
       await expect(promise).rejects.toThrow(DelayError);
       await expect(promise).rejects.toThrow('cancelled');
     });
@@ -64,45 +64,45 @@ describe('Core Delay Functionality', () => {
     it('should reject immediately if signal is already aborted', async () => {
       const controller = new AbortController();
       controller.abort();
-      
+
       const promise = createBasicDelay(1000, { signal: controller.signal });
       await expect(promise).rejects.toThrow(DelayError);
     });
 
     it('should call progress callback during delay', async () => {
       const onProgress = vi.fn();
-      const promise = createBasicDelay(1000, { 
-        onProgress, 
-        progressInterval: 100 
+      const promise = createBasicDelay(1000, {
+        onProgress,
+        progressInterval: 100,
       });
-      
+
       // Initial call happens immediately
       expect(onProgress).toHaveBeenCalledTimes(1);
       expect(onProgress).toHaveBeenCalledWith(expect.any(Number), 1000);
-      
+
       vi.advanceTimersByTime(100);
       expect(onProgress).toHaveBeenCalledTimes(2);
-      
+
       vi.advanceTimersByTime(300);
       expect(onProgress).toHaveBeenCalledTimes(5); // Initial + 100 + 200 + 300 + 400
-      
+
       vi.advanceTimersByTime(600);
       await promise;
-      
+
       // Should have been called for: initial, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000
       expect(onProgress).toHaveBeenCalledTimes(11);
     });
 
     it('should not call progress callback for short delays', async () => {
       const onProgress = vi.fn();
-      const promise = createBasicDelay(50, { 
-        onProgress, 
-        progressInterval: 100 
+      const promise = createBasicDelay(50, {
+        onProgress,
+        progressInterval: 100,
       });
-      
+
       vi.advanceTimersByTime(50);
       await promise;
-      
+
       expect(onProgress).not.toHaveBeenCalled();
     });
   });
@@ -110,20 +110,20 @@ describe('Core Delay Functionality', () => {
   describe('Time unit helpers', () => {
     it('should convert seconds to milliseconds', async () => {
       const promise = delay.seconds(2);
-      
+
       vi.advanceTimersByTime(1999);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should handle fractional seconds', async () => {
       const promise = delay.seconds(1.5);
-      
+
       vi.advanceTimersByTime(1499);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
@@ -131,10 +131,10 @@ describe('Core Delay Functionality', () => {
     it('should pass options to underlying delay', async () => {
       const controller = new AbortController();
       const promise = delay.seconds(1, { signal: controller.signal });
-      
+
       vi.advanceTimersByTime(500);
       controller.abort();
-      
+
       await expect(promise).rejects.toThrow(DelayError);
     });
   });

@@ -2,11 +2,13 @@ import { DelayError, DelayErrorCode } from '../types/index.js';
 
 export function nextFrame(): Promise<number> {
   if (typeof requestAnimationFrame === 'undefined') {
-    return Promise.reject(new DelayError(
-      'requestAnimationFrame is not available in this environment',
-      DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
-      { feature: 'requestAnimationFrame' }
-    ));
+    return Promise.reject(
+      new DelayError(
+        'requestAnimationFrame is not available in this environment',
+        DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
+        { feature: 'requestAnimationFrame' }
+      )
+    );
   }
 
   return new Promise<number>((resolve) => {
@@ -16,11 +18,9 @@ export function nextFrame(): Promise<number> {
 
 export function nextFrames(count: number): Promise<number> {
   if (count <= 0) {
-    return Promise.reject(new DelayError(
-      'Frame count must be positive',
-      DelayErrorCode.INVALID_OPTIONS,
-      { count }
-    ));
+    return Promise.reject(
+      new DelayError('Frame count must be positive', DelayErrorCode.INVALID_OPTIONS, { count })
+    );
   }
 
   if (count === 1) {
@@ -29,7 +29,7 @@ export function nextFrames(count: number): Promise<number> {
 
   return new Promise<number>((resolve) => {
     let remaining = count;
-    
+
     const tick = (timestamp: number): void => {
       remaining--;
       if (remaining <= 0) {
@@ -38,7 +38,7 @@ export function nextFrames(count: number): Promise<number> {
         requestAnimationFrame(tick);
       }
     };
-    
+
     requestAnimationFrame(tick);
   });
 }
@@ -80,11 +80,13 @@ export function idle(options: IdleRequestOptions = {}): Promise<IdleDeadline> {
           if (typeof cancelIdleCallback !== 'undefined') {
             cancelIdleCallback(id);
           }
-          reject(new DelayError(
-            `Idle callback timed out after ${options.timeout}ms`,
-            DelayErrorCode.TIMEOUT,
-            { timeout: options.timeout }
-          ));
+          reject(
+            new DelayError(
+              `Idle callback timed out after ${options.timeout}ms`,
+              DelayErrorCode.TIMEOUT,
+              { timeout: options.timeout }
+            )
+          );
         }
       }, options.timeout);
     }
@@ -93,11 +95,13 @@ export function idle(options: IdleRequestOptions = {}): Promise<IdleDeadline> {
 
 export function waitForDOMReady(): Promise<void> {
   if (typeof document === 'undefined') {
-    return Promise.reject(new DelayError(
-      'DOM is not available in this environment',
-      DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
-      { feature: 'document' }
-    ));
+    return Promise.reject(
+      new DelayError(
+        'DOM is not available in this environment',
+        DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
+        { feature: 'document' }
+      )
+    );
   }
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
@@ -109,18 +113,20 @@ export function waitForDOMReady(): Promise<void> {
       document.removeEventListener('DOMContentLoaded', handler);
       resolve();
     };
-    
+
     document.addEventListener('DOMContentLoaded', handler);
   });
 }
 
 export function waitForWindowLoad(): Promise<void> {
   if (typeof window === 'undefined') {
-    return Promise.reject(new DelayError(
-      'Window is not available in this environment',
-      DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
-      { feature: 'window' }
-    ));
+    return Promise.reject(
+      new DelayError(
+        'Window is not available in this environment',
+        DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
+        { feature: 'window' }
+      )
+    );
   }
 
   if (document.readyState === 'complete') {
@@ -132,18 +138,20 @@ export function waitForWindowLoad(): Promise<void> {
       window.removeEventListener('load', handler);
       resolve();
     };
-    
+
     window.addEventListener('load', handler);
   });
 }
 
 export function waitForVisibilityChange(visible: boolean): Promise<void> {
   if (typeof document === 'undefined') {
-    return Promise.reject(new DelayError(
-      'Document is not available in this environment',
-      DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
-      { feature: 'document' }
-    ));
+    return Promise.reject(
+      new DelayError(
+        'Document is not available in this environment',
+        DelayErrorCode.UNSUPPORTED_ENVIRONMENT,
+        { feature: 'document' }
+      )
+    );
   }
 
   // Check current state
@@ -160,7 +168,7 @@ export function waitForVisibilityChange(visible: boolean): Promise<void> {
         resolve();
       }
     };
-    
+
     document.addEventListener('visibilitychange', handler);
   });
 }

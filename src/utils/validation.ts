@@ -2,37 +2,29 @@ import { DelayError, DelayErrorCode } from '../types/index.js';
 
 export function validateDelay(ms: number): void {
   if (typeof ms !== 'number') {
-    throw new DelayError(
-      `Delay must be a number, got ${typeof ms}`,
-      DelayErrorCode.INVALID_TIME,
-      { value: ms }
-    );
+    throw new DelayError(`Delay must be a number, got ${typeof ms}`, DelayErrorCode.INVALID_TIME, {
+      value: ms,
+    });
   }
 
   if (!Number.isFinite(ms)) {
-    throw new DelayError(
-      `Delay must be a finite number, got ${ms}`,
-      DelayErrorCode.INVALID_TIME,
-      { value: ms }
-    );
+    throw new DelayError(`Delay must be a finite number, got ${ms}`, DelayErrorCode.INVALID_TIME, {
+      value: ms,
+    });
   }
 
   if (ms < 0) {
-    throw new DelayError(
-      `Delay cannot be negative, got ${ms}`,
-      DelayErrorCode.NEGATIVE_DELAY,
-      { value: ms }
-    );
+    throw new DelayError(`Delay cannot be negative, got ${ms}`, DelayErrorCode.NEGATIVE_DELAY, {
+      value: ms,
+    });
   }
 }
 
 export function validateRetryOptions(options: unknown): void {
   if (!options || typeof options !== 'object') {
-    throw new DelayError(
-      'Retry options must be an object',
-      DelayErrorCode.INVALID_OPTIONS,
-      { options }
-    );
+    throw new DelayError('Retry options must be an object', DelayErrorCode.INVALID_OPTIONS, {
+      options,
+    });
   }
 
   const opts = options as Record<string, unknown>;
@@ -60,19 +52,15 @@ export function validateRetryOptions(options: unknown): void {
     }
 
     if (typeof opts['delay'] === 'number' && !Number.isFinite(opts['delay'])) {
-      throw new DelayError(
-        'Retry delay must be a finite number',
-        DelayErrorCode.INVALID_TIME,
-        { delay: opts['delay'] }
-      );
+      throw new DelayError('Retry delay must be a finite number', DelayErrorCode.INVALID_TIME, {
+        delay: opts['delay'],
+      });
     }
 
     if (typeof opts['delay'] === 'number' && opts['delay'] < 0) {
-      throw new DelayError(
-        'Retry delay cannot be negative',
-        DelayErrorCode.NEGATIVE_DELAY,
-        { delay: opts['delay'] }
-      );
+      throw new DelayError('Retry delay cannot be negative', DelayErrorCode.NEGATIVE_DELAY, {
+        delay: opts['delay'],
+      });
     }
   }
 
@@ -111,10 +99,9 @@ export function validateRetryOptions(options: unknown): void {
 
 export function validateFunction(fn: unknown, name: string): void {
   if (typeof fn !== 'function') {
-    throw new DelayError(
-      `${name} must be a function`,
-      DelayErrorCode.INVALID_OPTIONS,
-      { fn, name }
-    );
+    throw new DelayError(`${name} must be a function`, DelayErrorCode.INVALID_OPTIONS, {
+      fn,
+      name,
+    });
   }
 }

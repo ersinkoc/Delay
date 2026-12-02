@@ -24,15 +24,15 @@ function untilDelayUnsafe(
 
   if (target instanceof Date) {
     if (Number.isNaN(target.getTime())) {
-      throw new DelayError(
-        'Invalid Date passed to delay.until()',
-        DelayErrorCode.INVALID_TIME,
-        { target: String(target) }
-      );
+      throw new DelayError('Invalid Date passed to delay.until()', DelayErrorCode.INVALID_TIME, {
+        target: String(target),
+      });
     }
     const delay = target.getTime() - Date.now();
     if (delay < 0) {
-      console.warn(`delay.until() target date is in the past by ${Math.abs(delay)}ms, resolving immediately`);
+      console.warn(
+        `delay.until() target date is in the past by ${Math.abs(delay)}ms, resolving immediately`
+      );
     }
     const ms = Math.max(0, delay);
     return createBasicDelay(ms, options);
@@ -43,17 +43,12 @@ function untilDelayUnsafe(
     return createBasicDelay(ms, options);
   }
 
-  throw new DelayError(
-    'Invalid target type for until delay',
-    DelayErrorCode.INVALID_OPTIONS,
-    { target: typeof target }
-  );
+  throw new DelayError('Invalid target type for until delay', DelayErrorCode.INVALID_OPTIONS, {
+    target: typeof target,
+  });
 }
 
-export function whileDelay(
-  predicate: () => boolean,
-  options?: DelayOptions
-): Promise<void> {
+export function whileDelay(predicate: () => boolean, options?: DelayOptions): Promise<void> {
   return conditionalDelay(() => !predicate(), options);
 }
 

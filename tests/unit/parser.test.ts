@@ -91,7 +91,7 @@ describe('Time Parsing and Conditional Delays', () => {
       // Mock the current time to a specific date
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
-    
+
     afterAll(() => {
       vi.useRealTimers();
     });
@@ -106,7 +106,7 @@ describe('Time Parsing and Conditional Delays', () => {
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms1 = parseTimeUntil('2:30 PM');
       expect(ms1).toBe(4.5 * 60 * 60 * 1000); // 4.5 hours from 10:00 to 14:30
-      
+
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const ms2 = parseTimeUntil('11:00 AM');
       expect(ms2).toBe(1 * 60 * 60 * 1000); // 1 hour from 10:00 to 11:00
@@ -155,20 +155,20 @@ describe('Time Parsing and Conditional Delays', () => {
   describe('forDelay', () => {
     it('should create delay from time string', async () => {
       const promise = forDelay('500ms');
-      
+
       vi.advanceTimersByTime(499);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
 
     it('should work with compound time strings', async () => {
       const promise = forDelay('1s 500ms');
-      
+
       vi.advanceTimersByTime(1499);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1);
       await expect(promise).resolves.toBeUndefined();
     });
@@ -176,10 +176,10 @@ describe('Time Parsing and Conditional Delays', () => {
     it('should handle cancellation', async () => {
       const controller = new AbortController();
       const promise = forDelay('1s', { signal: controller.signal });
-      
+
       vi.advanceTimersByTime(500);
       controller.abort();
-      
+
       await expect(promise).rejects.toThrow(DelayError);
     });
   });
@@ -189,7 +189,7 @@ describe('Time Parsing and Conditional Delays', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
-    
+
     afterAll(() => {
       vi.useRealTimers();
     });
@@ -199,10 +199,10 @@ describe('Time Parsing and Conditional Delays', () => {
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const targetDate = new Date('2024-01-01 10:00:30'); // 30 seconds later
       const promise = untilDelay(targetDate);
-      
+
       vi.advanceTimersByTime(29000);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
     });
@@ -211,7 +211,7 @@ describe('Time Parsing and Conditional Delays', () => {
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const pastDate = new Date('2024-01-01 09:00:00');
       const promise = untilDelay(pastDate);
-      
+
       // Past date should resolve immediately
       await vi.runOnlyPendingTimersAsync();
       await expect(promise).resolves.toBeUndefined();
@@ -223,7 +223,7 @@ describe('Time Parsing and Conditional Delays', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
     });
-    
+
     afterAll(() => {
       vi.useRealTimers();
     });
@@ -231,10 +231,10 @@ describe('Time Parsing and Conditional Delays', () => {
     it('should wait until specific time', async () => {
       vi.setSystemTime(new Date('2024-01-01 10:00:00'));
       const promise = untilDelay('10:01'); // 1 minute later
-      
+
       vi.advanceTimersByTime(59000);
       expect(await promiseState(promise)).toBe('pending');
-      
+
       vi.advanceTimersByTime(1000);
       await expect(promise).resolves.toBeUndefined();
     });
@@ -247,24 +247,26 @@ describe('Time Parsing and Conditional Delays', () => {
         counter++;
         return counter >= 3;
       };
-      
+
       const promise = untilDelay(predicate);
-      
+
       // Initial check happens immediately
       expect(counter).toBe(1);
-      
+
       vi.advanceTimersByTime(100); // Second check
       expect(counter).toBeGreaterThanOrEqual(2);
-      
+
       vi.advanceTimersByTime(100); // Third check
       await expect(promise).resolves.toBeUndefined();
       expect(counter).toBeGreaterThanOrEqual(3);
     });
 
     it('should handle predicate errors', async () => {
-      const predicate = () => { throw new Error('Predicate error'); };
+      const predicate = () => {
+        throw new Error('Predicate error');
+      };
       const promise = untilDelay(predicate);
-      
+
       vi.advanceTimersByTime(100);
       await expect(promise).rejects.toThrow('Predicate error');
     });
@@ -273,10 +275,10 @@ describe('Time Parsing and Conditional Delays', () => {
       const controller = new AbortController();
       const predicate = () => false;
       const promise = untilDelay(predicate, { signal: controller.signal });
-      
+
       vi.advanceTimersByTime(100);
       controller.abort();
-      
+
       await expect(promise).rejects.toThrow('cancelled');
     });
   });
@@ -288,15 +290,15 @@ describe('Time Parsing and Conditional Delays', () => {
         counter++;
         return counter < 3;
       };
-      
+
       const promise = whileDelay(predicate);
-      
+
       // Initial check happens immediately
       expect(counter).toBe(1);
-      
+
       vi.advanceTimersByTime(100); // Second check
       expect(counter).toBeGreaterThanOrEqual(2);
-      
+
       vi.advanceTimersByTime(100); // Third check
       await expect(promise).resolves.toBeUndefined();
       expect(counter).toBeGreaterThanOrEqual(3);
@@ -305,7 +307,7 @@ describe('Time Parsing and Conditional Delays', () => {
     it('should resolve immediately if predicate is initially false', async () => {
       const predicate = () => false;
       const promise = whileDelay(predicate);
-      
+
       await expect(promise).resolves.toBeUndefined();
     });
   });

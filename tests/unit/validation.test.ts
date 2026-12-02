@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getError } from '../helpers/get-error';
-import { 
-  validateDelay, 
-  validateRetryOptions, 
-  validateFunction 
-} from '../../src/utils/validation';
+import { validateDelay, validateRetryOptions, validateFunction } from '../../src/utils/validation';
 import { DelayError, DelayErrorCode } from '../../src/types/index';
 
 describe('Validation Utilities', () => {
@@ -70,15 +66,19 @@ describe('Validation Utilities', () => {
   describe('validateRetryOptions', () => {
     it('should accept valid retry options', () => {
       expect(() => validateRetryOptions({ attempts: 3, delay: 1000 })).not.toThrow();
-      expect(() => validateRetryOptions({ 
-        attempts: 5, 
-        delay: 500, 
-        backoff: 'linear' 
-      })).not.toThrow();
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: (attempt: number) => attempt * 1000 
-      })).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 5,
+          delay: 500,
+          backoff: 'linear',
+        })
+      ).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: (attempt: number) => attempt * 1000,
+        })
+      ).not.toThrow();
     });
 
     it('should reject non-object options', () => {
@@ -93,9 +93,13 @@ describe('Validation Utilities', () => {
       // Invalid attempts
       expect(() => validateRetryOptions({ attempts: 0, delay: 1000 })).toThrow(DelayError);
       expect(() => validateRetryOptions({ attempts: -1, delay: 1000 })).toThrow(DelayError);
-      expect(() => validateRetryOptions({ attempts: 'three' as any, delay: 1000 })).toThrow(DelayError);
-      expect(() => validateRetryOptions({ attempts: null as any, delay: 1000 })).toThrow(DelayError);
-      
+      expect(() => validateRetryOptions({ attempts: 'three' as any, delay: 1000 })).toThrow(
+        DelayError
+      );
+      expect(() => validateRetryOptions({ attempts: null as any, delay: 1000 })).toThrow(
+        DelayError
+      );
+
       // Valid attempts
       expect(() => validateRetryOptions({ attempts: 1, delay: 1000 })).not.toThrow();
       expect(() => validateRetryOptions({ attempts: 10, delay: 1000 })).not.toThrow();
@@ -103,64 +107,86 @@ describe('Validation Utilities', () => {
 
     it('should validate delay field', () => {
       // Invalid delay types
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 'one second' as any 
-      })).toThrow(DelayError);
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: null as any 
-      })).toThrow(DelayError);
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: {} as any 
-      })).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 'one second' as any,
+        })
+      ).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: null as any,
+        })
+      ).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: {} as any,
+        })
+      ).toThrow(DelayError);
 
       // Negative delay
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: -1000 
-      })).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: -1000,
+        })
+      ).toThrow(DelayError);
 
       // Valid delays
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 0 
-      })).not.toThrow();
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000 
-      })).not.toThrow();
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: (attempt: number) => attempt * 100 
-      })).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 0,
+        })
+      ).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+        })
+      ).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: (attempt: number) => attempt * 100,
+        })
+      ).not.toThrow();
     });
 
     it('should validate backoff field', () => {
       // Invalid backoff
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000, 
-        backoff: 'quadratic' as any 
-      })).toThrow(DelayError);
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000, 
-        backoff: 'fast' as any 
-      })).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+          backoff: 'quadratic' as any,
+        })
+      ).toThrow(DelayError);
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+          backoff: 'fast' as any,
+        })
+      ).toThrow(DelayError);
 
       // Valid backoff
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000, 
-        backoff: 'linear' 
-      })).not.toThrow();
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000, 
-        backoff: 'exponential' 
-      })).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+          backoff: 'linear',
+        })
+      ).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+          backoff: 'exponential',
+        })
+      ).not.toThrow();
     });
 
     it('should allow undefined delay field', () => {
@@ -168,10 +194,12 @@ describe('Validation Utilities', () => {
     });
 
     it('should allow undefined backoff field', () => {
-      expect(() => validateRetryOptions({ 
-        attempts: 3, 
-        delay: 1000 
-      })).not.toThrow();
+      expect(() =>
+        validateRetryOptions({
+          attempts: 3,
+          delay: 1000,
+        })
+      ).not.toThrow();
     });
 
     it('should throw errors with correct codes and details', async () => {
@@ -190,7 +218,9 @@ describe('Validation Utilities', () => {
       }
 
       {
-        const error = await getError(() => validateRetryOptions({ attempts: 3, delay: 1000, backoff: 'invalid' as any }));
+        const error = await getError(() =>
+          validateRetryOptions({ attempts: 3, delay: 1000, backoff: 'invalid' as any })
+        );
         expect(error).toBeInstanceOf(DelayError);
         expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
         expect((error as DelayError).details).toEqual({ backoff: 'invalid' });
@@ -201,7 +231,7 @@ describe('Validation Utilities', () => {
   describe('validateFunction', () => {
     it('should accept valid functions', () => {
       expect(() => validateFunction(() => {}, 'test function')).not.toThrow();
-      expect(() => validateFunction(function() {}, 'named function')).not.toThrow();
+      expect(() => validateFunction(function () {}, 'named function')).not.toThrow();
       expect(() => validateFunction(async () => {}, 'async function')).not.toThrow();
       expect(() => validateFunction(Date.now, 'built-in function')).not.toThrow();
     });
@@ -219,7 +249,7 @@ describe('Validation Utilities', () => {
     it('should throw DelayError with correct details', async () => {
       const invalidValue = 'not a function';
       const name = 'test function';
-      
+
       const error = await getError(() => validateFunction(invalidValue, name));
       expect(error).toBeInstanceOf(DelayError);
       expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);

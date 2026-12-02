@@ -1,4 +1,9 @@
-import { type CancellableDelay, type DelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import {
+  type CancellableDelay,
+  type DelayOptions,
+  DelayError,
+  DelayErrorCode,
+} from '../types/index.js';
 import { createBasicDelay } from './delay.js';
 
 export function createCancellableDelay<T = void>(
@@ -71,7 +76,7 @@ export class CancellationToken {
   cancel(): void {
     if (!this._isCancelled) {
       this._isCancelled = true;
-      this._callbacks.forEach(callback => {
+      this._callbacks.forEach((callback) => {
         try {
           callback();
         } catch (error) {

@@ -25,10 +25,10 @@ describe('Coverage Edge Cases', () => {
       // Test lines 47-48 in parser.ts
       const controller = new AbortController();
       controller.abort();
-      
-      await expect(
-        delay.while(() => true, { signal: controller.signal })
-      ).rejects.toThrow('Delay was cancelled');
+
+      await expect(delay.while(() => true, { signal: controller.signal })).rejects.toThrow(
+        'Delay was cancelled'
+      );
     });
   });
 
@@ -37,14 +37,14 @@ describe('Coverage Edge Cases', () => {
       // Test line 17 in repeat.ts
       const fn = vi.fn();
       const controller = createRepeatDelay(fn, 1000);
-      
+
       // Stop immediately - but the first execution is already scheduled
       controller.stop();
-      
+
       // The function should have been called once before stop took effect
       await Promise.resolve(); // Let microtasks run
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       // No more calls after stop
       vi.advanceTimersByTime(1000);
       expect(fn).toHaveBeenCalledTimes(1);
@@ -54,15 +54,15 @@ describe('Coverage Edge Cases', () => {
       // Test line 42 in repeat.ts - force NodeJS.Timeout type
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 123 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const fn = vi.fn();
       const controller = createRepeatDelay(fn, 1000);
-      
+
       // Force the timeout to be non-number type
       controller.stop();
-      
+
       global.setTimeout = originalSetTimeout;
     });
   });
@@ -72,15 +72,15 @@ describe('Coverage Edge Cases', () => {
       // Test line 72 in scheduler.ts
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 789 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const scheduler = createBatchScheduler({ maxBatchSize: 2, batchWindow: 100 });
       void scheduler.add(1);
-      
+
       // Force flush with non-number timeout
       scheduler.flush();
-      
+
       global.setTimeout = originalSetTimeout;
     });
 
@@ -88,18 +88,18 @@ describe('Coverage Edge Cases', () => {
       // Test line 84 in scheduler.ts
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 999 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const scheduler = createBatchScheduler({ maxBatchSize: 2, batchWindow: 100 });
       const promise = scheduler.add(1);
-      
+
       // Force clear with non-number timeout
       scheduler.clear();
-      
+
       // The promise should be rejected
       await expect(promise).rejects.toThrow('Batch scheduler cleared');
-      
+
       global.setTimeout = originalSetTimeout;
     });
 
@@ -107,14 +107,17 @@ describe('Coverage Edge Cases', () => {
       // Test line 161 in scheduler.ts
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 555 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const promise = delay.precise(100);
-      
+
       // Cancel immediately
-      promise.then(() => {}, () => {});
-      
+      promise.then(
+        () => {},
+        () => {}
+      );
+
       global.setTimeout = originalSetTimeout;
     });
   });
@@ -124,18 +127,18 @@ describe('Coverage Edge Cases', () => {
       // Test lines 67-70 in browser.ts
       const mockRequestIdleCallback = vi.fn(() => 123);
       const mockCancelIdleCallback = vi.fn();
-      
+
       (global as any).requestIdleCallback = mockRequestIdleCallback;
       (global as any).cancelIdleCallback = mockCancelIdleCallback;
-      
+
       const promise = idle({ timeout: 10 });
-      
+
       // Advance timers to trigger timeout
       vi.advanceTimersByTime(15);
-      
+
       await expect(promise).rejects.toThrow('Idle callback timed out after 10ms');
       expect(mockCancelIdleCallback).toHaveBeenCalledWith(123);
-      
+
       delete (global as any).requestIdleCallback;
       delete (global as any).cancelIdleCallback;
     });
@@ -146,16 +149,16 @@ describe('Coverage Edge Cases', () => {
       // Test lines 35-39 in throttle-debounce.ts
       const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: false, trailing: true });
-      
+
       throttled();
       vi.advanceTimersByTime(50);
       throttled();
-      
+
       // This triggers the remainingWait calculation
       vi.advanceTimersByTime(30);
-      
+
       expect(fn).not.toHaveBeenCalled();
-      
+
       vi.advanceTimersByTime(20);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -164,17 +167,17 @@ describe('Coverage Edge Cases', () => {
       // Test line 59 in throttle-debounce.ts
       const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: true, trailing: true });
-      
+
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       vi.advanceTimersByTime(50);
       throttled();
-      
+
       // Timer should be rescheduled for remaining wait
       vi.advanceTimersByTime(40);
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       vi.advanceTimersByTime(10);
       expect(fn).toHaveBeenCalledTimes(2);
     });
@@ -183,15 +186,15 @@ describe('Coverage Edge Cases', () => {
       // Test line 77 in throttle-debounce.ts
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 111 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const fn = vi.fn();
       const throttled = throttle(fn, 100) as any;
-      
+
       throttled();
       throttled.cancel();
-      
+
       global.setTimeout = originalSetTimeout;
     });
 
@@ -199,10 +202,10 @@ describe('Coverage Edge Cases', () => {
       // Test line 111 in throttle-debounce.ts
       const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: false, trailing: true });
-      
+
       throttled();
       expect(fn).not.toHaveBeenCalled();
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -211,15 +214,15 @@ describe('Coverage Edge Cases', () => {
       // Test line 199 in throttle-debounce.ts
       const originalSetTimeout = global.setTimeout;
       const mockTimeout = { [Symbol.toPrimitive]: () => 222 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
-      
+
       const fn = vi.fn();
       const debounced = debounce(fn, 100);
-      
+
       debounced();
       debounced.cancel();
-      
+
       global.setTimeout = originalSetTimeout;
     });
 
@@ -229,18 +232,18 @@ describe('Coverage Edge Cases', () => {
       let callCount = 0;
       const mockTimeout1 = { [Symbol.toPrimitive]: () => 333 } as any;
       const mockTimeout2 = { [Symbol.toPrimitive]: () => 444 } as any;
-      
+
       global.setTimeout = vi.fn(() => {
         callCount++;
         return callCount === 1 ? mockTimeout1 : mockTimeout2;
       }) as any;
-      
+
       const fn = vi.fn();
       const debounced = debounce(fn, 100, { maxWait: 200 });
-      
+
       debounced();
       debounced.cancel();
-      
+
       global.setTimeout = originalSetTimeout;
     });
 
@@ -248,10 +251,10 @@ describe('Coverage Edge Cases', () => {
       // Test line 242 in throttle-debounce.ts
       const fn = vi.fn();
       const debounced = debounce(fn, 100, { leading: false });
-      
+
       debounced();
       expect(fn).not.toHaveBeenCalled();
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -264,20 +267,20 @@ describe('Coverage Edge Cases', () => {
       const originalSetInterval = global.setInterval;
       const mockTimeout = { [Symbol.toPrimitive]: () => 666 } as any;
       const mockInterval = { [Symbol.toPrimitive]: () => 777 } as any;
-      
+
       global.setTimeout = vi.fn(() => mockTimeout) as any;
       global.setInterval = vi.fn(() => mockInterval) as any;
-      
+
       const controller = new AbortController();
-      const promise = delay(1000, { 
+      const promise = delay(1000, {
         signal: controller.signal,
         onProgress: () => {},
-        progressInterval: 10
+        progressInterval: 10,
       });
-      
+
       // Abort to trigger cleanup
       controller.abort();
-      
+
       global.setTimeout = originalSetTimeout;
       global.setInterval = originalSetInterval;
 
@@ -288,10 +291,10 @@ describe('Coverage Edge Cases', () => {
       // Test line 86 in delay.ts
       const onProgress = vi.fn();
       const promise = delay(50, { onProgress, progressInterval: 10 });
-      
+
       // Advance time to complete the delay
       vi.advanceTimersByTime(60);
-      
+
       return promise.then(() => {
         // Progress should have been called multiple times
         expect(onProgress).toHaveBeenCalled();
@@ -303,20 +306,20 @@ describe('Coverage Edge Cases', () => {
       // Test line 111 in delay.ts
       const onProgress = vi.fn();
       const promise = delay(200, { onProgress });
-      
+
       // Progress is called immediately at start
       expect(onProgress).toHaveBeenCalledTimes(1);
       expect(onProgress).toHaveBeenCalledWith(0, 200);
-      
+
       // Default progressInterval is 100ms
       vi.advanceTimersByTime(100);
       expect(onProgress).toHaveBeenCalledTimes(2);
       expect(onProgress).toHaveBeenCalledWith(100, 200);
-      
+
       vi.advanceTimersByTime(100); // Total: 200ms
       expect(onProgress).toHaveBeenCalledTimes(3);
       expect(onProgress).toHaveBeenLastCalledWith(200, 200);
-      
+
       return promise;
     });
   });
@@ -326,10 +329,10 @@ describe('Coverage Edge Cases', () => {
       // Test line 190 in index.ts
       // This is already covered by the way the delay instance is created
       // The line is executed but coverage tool might not detect it properly
-      
+
       // Verify that pluginManager is not exposed on the delay instance
       expect((delay as any).pluginManager).toBeUndefined();
-      
+
       // Verify other properties are copied
       expect(typeof delay.ms).toBe('function');
       expect(typeof delay.seconds).toBe('function');

@@ -1,4 +1,9 @@
-import { type BatchScheduler, type BatchDelayOptions, DelayError, DelayErrorCode } from '../types/index.js';
+import {
+  type BatchScheduler,
+  type BatchDelayOptions,
+  DelayError,
+  DelayErrorCode,
+} from '../types/index.js';
 import { getHighResolutionTime } from '../utils/time.js';
 import { createBasicDelay } from './delay.js';
 import { validateDelay } from '../utils/validation.js';
@@ -20,13 +25,13 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
       { batchWindow }
     );
   }
-  
+
   const pendingDelays: Array<{
     ms: number;
     resolve: () => void;
     reject: (error: Error) => void;
   }> = [];
-  
+
   let batchTimeoutId: NodeJS.Timeout | number | undefined;
 
   // Starts the delays of up to `maxBatchSize` queued items. Their timers run
@@ -39,10 +44,13 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
     }
 
     // Group delays by duration for efficiency
-    const delayGroups = new Map<number, Array<{ resolve: () => void; reject: (error: Error) => void }>>();
-    
+    const delayGroups = new Map<
+      number,
+      Array<{ resolve: () => void; reject: (error: Error) => void }>
+    >();
+
     const itemsToProcess = pendingDelays.splice(0, maxBatchSize);
-    
+
     for (const item of itemsToProcess) {
       const group = delayGroups.get(item.ms) || [];
       group.push({ resolve: item.resolve, reject: item.reject });
@@ -54,9 +62,9 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
       void (async (): Promise<void> => {
         try {
           await createBasicDelay(ms);
-          items.forEach(item => item.resolve());
+          items.forEach((item) => item.resolve());
         } catch (error) {
-          items.forEach(item => item.reject(error as Error));
+          items.forEach((item) => item.reject(error as Error));
         }
       })();
     }
@@ -97,7 +105,7 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
 
       // Reject all pending delays
       const error = new Error('Batch scheduler cleared');
-      pendingDelays.forEach(item => item.reject(error));
+      pendingDelays.forEach((item) => item.reject(error));
       pendingDelays.length = 0;
     },
   };

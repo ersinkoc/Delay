@@ -13,11 +13,12 @@ export async function raceWithTimeout<T>(
   let timer: TimerHandle | undefined;
   const timeoutPromise = new Promise<T>((_, reject) => {
     timer = setLongTimeout(() => {
-      reject(timeoutError || new DelayError(
-        `Operation timed out after ${timeoutMs}ms`,
-        DelayErrorCode.TIMEOUT,
-        { timeout: timeoutMs }
-      ));
+      reject(
+        timeoutError ||
+          new DelayError(`Operation timed out after ${timeoutMs}ms`, DelayErrorCode.TIMEOUT, {
+            timeout: timeoutMs,
+          })
+      );
     }, timeoutMs);
   });
 
@@ -50,26 +51,25 @@ export function createTimeoutPromise<T>(
       reject(createCancelledError(signal));
     };
 
-    const timer = setLongTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      reject(error || new DelayError(
-        `Operation timed out after ${ms}ms`,
-        DelayErrorCode.TIMEOUT,
-        { timeout: ms }
-      ));
-    }, ms, unref);
+    const timer = setLongTimeout(
+      () => {
+        signal?.removeEventListener('abort', onAbort);
+        reject(
+          error ||
+            new DelayError(`Operation timed out after ${ms}ms`, DelayErrorCode.TIMEOUT, {
+              timeout: ms,
+            })
+        );
+      },
+      ms,
+      unref
+    );
 
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
-export async function minimumDelay<T>(
-  promise: Promise<T>,
-  minMs: number
-): Promise<T> {
-  const [result] = await Promise.all([
-    promise,
-    createBasicDelay(minMs),
-  ]);
+export async function minimumDelay<T>(promise: Promise<T>, minMs: number): Promise<T> {
+  const [result] = await Promise.all([promise, createBasicDelay(minMs)]);
   return result;
 }

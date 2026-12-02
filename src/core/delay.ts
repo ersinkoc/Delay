@@ -17,7 +17,9 @@ export function createBasicDelay(ms: number, options: DelayOptions = {}): Promis
     validateDelay(ms);
     if (
       onProgress !== undefined &&
-      (typeof progressInterval !== 'number' || !Number.isFinite(progressInterval) || progressInterval <= 0)
+      (typeof progressInterval !== 'number' ||
+        !Number.isFinite(progressInterval) ||
+        progressInterval <= 0)
     ) {
       throw new DelayError(
         `progressInterval must be a positive finite number, got ${String(progressInterval)}`,

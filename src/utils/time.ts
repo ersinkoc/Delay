@@ -16,26 +16,23 @@ export const TIME_UNITS: Record<TimeUnit, number> = {
 export function convertToMs(value: number, unit: TimeUnit): number {
   const multiplier = TIME_UNITS[unit];
   if (multiplier === undefined) {
-    throw new DelayError(
-      `Invalid time unit: ${unit}`,
-      DelayErrorCode.INVALID_TIME,
-      { unit, value }
-    );
+    throw new DelayError(`Invalid time unit: ${unit}`, DelayErrorCode.INVALID_TIME, {
+      unit,
+      value,
+    });
   }
   return value * multiplier;
 }
 
 export function parseTimeString(timeString: string): number {
   if (typeof timeString !== 'string') {
-    throw new DelayError(
-      'Time string must be a string',
-      DelayErrorCode.INVALID_TIME_STRING,
-      { timeString }
-    );
+    throw new DelayError('Time string must be a string', DelayErrorCode.INVALID_TIME_STRING, {
+      timeString,
+    });
   }
 
   const cleaned = timeString.trim().toLowerCase();
-  
+
   // Handle pure numbers (assume milliseconds)
   if (/^\d+(\.\d+)?$/.test(cleaned)) {
     return parseFloat(cleaned);
@@ -109,11 +106,10 @@ export function parseTimeString(timeString: string): number {
         unit = 'd';
         break;
       default:
-        throw new DelayError(
-          `Unknown time unit: ${unitStr}`,
-          DelayErrorCode.INVALID_TIME_STRING,
-          { timeString, unit: unitStr }
-        );
+        throw new DelayError(`Unknown time unit: ${unitStr}`, DelayErrorCode.INVALID_TIME_STRING, {
+          timeString,
+          unit: unitStr,
+        });
     }
 
     totalMs += convertToMs(value, unit);
@@ -132,11 +128,11 @@ export function parseTimeString(timeString: string): number {
 
 export function parseTimeUntil(target: string): number {
   const now = new Date();
-  
+
   // Handle time format like "14:30" or "2:30 PM"
   const timePattern = /^(\d{1,2}):(\d{2})(?:\s*(am|pm))?$/i;
   const match = target.trim().match(timePattern);
-  
+
   if (!match) {
     throw new DelayError(
       `Invalid time format: ${target}. Expected format: "HH:MM" or "HH:MM AM/PM"`,
@@ -173,7 +169,7 @@ export function parseTimeUntil(target: string): number {
         { target, hours }
       );
     }
-    
+
     if (ampm === 'pm' && hours !== 12) {
       hours += 12;
     } else if (ampm === 'am' && hours === 12) {

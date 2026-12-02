@@ -52,9 +52,9 @@ describe('Throttle and Debounce', () => {
 
       throttled();
       throttled();
-      
+
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(2);
     });
@@ -65,9 +65,9 @@ describe('Throttle and Debounce', () => {
 
       throttled();
       throttled();
-      
+
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -83,9 +83,9 @@ describe('Throttle and Debounce', () => {
     it('should preserve function context', () => {
       const obj = {
         value: 42,
-        method: vi.fn(function(this: any) {
+        method: vi.fn(function (this: any) {
           return this.value;
-        })
+        }),
       };
 
       const throttled = throttle(obj.method, 100);
@@ -112,9 +112,9 @@ describe('Throttle and Debounce', () => {
 
       throttled();
       throttled();
-      
+
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       throttled.flush();
       expect(fn).toHaveBeenCalledTimes(2);
     });
@@ -149,7 +149,7 @@ describe('Throttle and Debounce', () => {
 
       debounced();
       vi.advanceTimersByTime(50);
-      
+
       debounced();
       vi.advanceTimersByTime(50);
       expect(fn).toHaveBeenCalledTimes(0);
@@ -172,7 +172,7 @@ describe('Throttle and Debounce', () => {
 
       debounced();
       vi.advanceTimersByTime(100);
-      
+
       expect(fn).toHaveBeenCalledTimes(0);
     });
 
@@ -181,13 +181,13 @@ describe('Throttle and Debounce', () => {
       const debounced = debounce(fn, 100, { maxWait: 150 });
 
       debounced();
-      
+
       vi.advanceTimersByTime(50);
       debounced();
-      
+
       vi.advanceTimersByTime(50);
       debounced();
-      
+
       vi.advanceTimersByTime(50);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -201,7 +201,7 @@ describe('Throttle and Debounce', () => {
       debounced('third');
 
       vi.advanceTimersByTime(100);
-      
+
       expect(fn).toHaveBeenCalledTimes(1);
       expect(fn).toHaveBeenCalledWith('third');
     });
@@ -209,9 +209,9 @@ describe('Throttle and Debounce', () => {
     it('should preserve function context', () => {
       const obj = {
         value: 42,
-        method: vi.fn(function(this: any) {
+        method: vi.fn(function (this: any) {
           return this.value;
-        })
+        }),
       };
 
       const debounced = debounce(obj.method, 100);
@@ -238,7 +238,7 @@ describe('Throttle and Debounce', () => {
 
       debounced();
       debounced.flush();
-      
+
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
@@ -248,7 +248,7 @@ describe('Throttle and Debounce', () => {
 
       debounced();
       const result = debounced.flush();
-      
+
       expect(result).toBe('result');
     });
 
@@ -261,7 +261,7 @@ describe('Throttle and Debounce', () => {
 
       // Call again to ensure trailing will trigger
       debounced();
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(2);
     });
@@ -271,13 +271,13 @@ describe('Throttle and Debounce', () => {
       const debounced = debounce(fn, 100, { maxWait: 50 });
 
       debounced();
-      
+
       vi.advanceTimersByTime(25);
       debounced();
-      
+
       vi.advanceTimersByTime(25);
       expect(fn).toHaveBeenCalledTimes(0); // No call yet since wait=100ms hasn't passed
-      
+
       debounced();
       vi.advanceTimersByTime(50);
       expect(fn).toHaveBeenCalledTimes(1); // Now it should trigger
@@ -291,7 +291,7 @@ describe('Throttle and Debounce', () => {
 
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       // With zero delay, second call should execute immediately
       throttled();
       expect(fn).toHaveBeenCalledTimes(2);
@@ -303,7 +303,7 @@ describe('Throttle and Debounce', () => {
 
       debounced();
       expect(fn).toHaveBeenCalledTimes(0);
-      
+
       vi.advanceTimersByTime(0);
       expect(fn).toHaveBeenCalledTimes(1);
     });
@@ -324,7 +324,7 @@ describe('Throttle and Debounce', () => {
       const debounced = debounce(fn, 100);
 
       debounced();
-      
+
       expect(() => {
         vi.advanceTimersByTime(100);
       }).toThrow('Function error');
@@ -337,7 +337,7 @@ describe('Throttle and Debounce', () => {
 
       throttled();
       debounced();
-      
+
       throttled.cancel();
       debounced.cancel();
 
@@ -350,34 +350,34 @@ describe('Throttle and Debounce', () => {
     it('should handle throttle with negative time since last call', () => {
       const fn = vi.fn();
       const throttled = throttle(fn, 100);
-      
+
       // Mock Date.now to simulate negative time difference
       const originalNow = Date.now;
       let timeValue = 1000;
       Date.now = vi.fn(() => timeValue);
-      
+
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       // Simulate going backwards in time
       timeValue = 500;
       throttled();
       expect(fn).toHaveBeenCalledTimes(2); // Should invoke due to negative time
-      
+
       Date.now = originalNow;
     });
 
     it('should handle throttle timer expired edge case', () => {
       const fn = vi.fn();
       const throttled = throttle(fn, 100);
-      
+
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       // Call again to trigger remainingWait calculation
       vi.advanceTimersByTime(50);
       throttled();
-      
+
       // Should reschedule timer with remaining time
       vi.advanceTimersByTime(50);
       expect(fn).toHaveBeenCalledTimes(2);
@@ -386,13 +386,13 @@ describe('Throttle and Debounce', () => {
     it('should handle throttle with trailing disabled and multiple calls', () => {
       const fn = vi.fn();
       const throttled = throttle(fn, 100, { trailing: false });
-      
+
       throttled();
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       throttled();
       throttled();
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(1); // No trailing call
     });
@@ -400,7 +400,7 @@ describe('Throttle and Debounce', () => {
     it('should handle throttle flush with no pending timer', () => {
       const fn = vi.fn().mockReturnValue('result');
       const throttled = throttle(fn, 100) as any;
-      
+
       // Flush without any pending calls
       const result = throttled.flush();
       expect(result).toBeUndefined(); // Returns cached result
@@ -409,16 +409,16 @@ describe('Throttle and Debounce', () => {
     it('should handle debounce with maxWait and leading=true', () => {
       const fn = vi.fn();
       const debounced = debounce(fn, 200, { maxWait: 100, leading: true });
-      
+
       debounced();
       expect(fn).toHaveBeenCalledTimes(1); // Leading call
-      
+
       vi.advanceTimersByTime(50);
       debounced();
-      
+
       vi.advanceTimersByTime(50);
       expect(fn).toHaveBeenCalledTimes(1); // maxWait not triggered yet
-      
+
       vi.advanceTimersByTime(100); // Complete the wait
       expect(fn).toHaveBeenCalledTimes(2); // Now trailing edge should fire
     });
@@ -426,13 +426,13 @@ describe('Throttle and Debounce', () => {
     it('should handle debounce cancel with maxWait timer', () => {
       const fn = vi.fn();
       const debounced = debounce(fn, 200, { maxWait: 100 });
-      
+
       debounced();
       vi.advanceTimersByTime(50);
       debounced();
-      
+
       debounced.cancel(); // Should cancel both regular and maxWait timers
-      
+
       vi.advanceTimersByTime(150);
       expect(fn).toHaveBeenCalledTimes(0);
     });
@@ -440,7 +440,7 @@ describe('Throttle and Debounce', () => {
     it('should handle debounce flush with no pending timer', () => {
       const fn = vi.fn().mockReturnValue('result');
       const debounced = debounce(fn, 100);
-      
+
       // Flush without any pending calls
       const result = debounced.flush();
       expect(result).toBeUndefined(); // Returns cached result
@@ -449,25 +449,25 @@ describe('Throttle and Debounce', () => {
     it('should handle debounce trailing edge with no args', () => {
       const fn = vi.fn();
       const debounced = debounce(fn, 100, { trailing: true });
-      
+
       debounced();
-      
+
       // Manually trigger trailingEdge scenario where lastArgs is undefined
       debounced.cancel(); // This clears lastArgs
-      
+
       // Create a new timer without args
       vi.advanceTimersByTime(100);
-      
+
       // Should handle gracefully
     });
 
     it('should handle throttle with both leading and trailing false', () => {
       const fn = vi.fn();
       const throttled = throttle(fn, 100, { leading: false, trailing: false });
-      
+
       throttled();
       expect(fn).toHaveBeenCalledTimes(0);
-      
+
       vi.advanceTimersByTime(100);
       expect(fn).toHaveBeenCalledTimes(0); // No execution at all
     });
@@ -475,13 +475,13 @@ describe('Throttle and Debounce', () => {
     it('should handle complex throttle scenarios with remainingWait', () => {
       const fn = vi.fn();
       const throttled = throttle(fn, 100);
-      
+
       throttled(); // First call
       expect(fn).toHaveBeenCalledTimes(1);
-      
+
       vi.advanceTimersByTime(50); // 50ms later
       throttled(); // Should schedule for remaining 50ms
-      
+
       vi.advanceTimersByTime(50); // Complete the wait
       expect(fn).toHaveBeenCalledTimes(2);
     });

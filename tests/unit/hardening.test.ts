@@ -25,7 +25,7 @@ import { createTimeoutPromise, raceWithTimeout } from '../../src/utils/promise';
 import { getError } from '../helpers/get-error';
 import { promiseState } from '../helpers/promise-state';
 
-const flushMacrotask = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+const flushMacrotask = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 describe('timers longer than the 32-bit setTimeout limit', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -115,7 +115,11 @@ describe('promise-returning APIs reject instead of throwing synchronously', () =
     ['delay.until("25:00")', () => delay.until('25:00'), DelayErrorCode.INVALID_TIME_STRING],
     ['delay.until(Invalid Date)', () => delay.until(new Date('nope')), DelayErrorCode.INVALID_TIME],
     ['delay.cancellable(-1)', () => delay.cancellable(-1), DelayErrorCode.NEGATIVE_DELAY],
-    ['delay.random(100, {jitter: 2})', () => delay.random(100, { jitter: 2 }), DelayErrorCode.INVALID_OPTIONS],
+    [
+      'delay.random(100, {jitter: 2})',
+      () => delay.random(100, { jitter: 2 }),
+      DelayErrorCode.INVALID_OPTIONS,
+    ],
     ['delay.between(10, 1)', () => delay.between(10, 1), DelayErrorCode.INVALID_OPTIONS],
     ['delay.precise(-5)', () => delay.precise(-5), DelayErrorCode.NEGATIVE_DELAY],
     ['delay.precise(NaN)', () => delay.precise(NaN), DelayErrorCode.INVALID_TIME],
@@ -126,7 +130,9 @@ describe('promise-returning APIs reject instead of throwing synchronously', () =
 
   it.each(cases)('%s returns a rejected promise', async (_name, call, code) => {
     let promise: Promise<unknown> | undefined;
-    expect(() => { promise = call(); }).not.toThrow();
+    expect(() => {
+      promise = call();
+    }).not.toThrow();
     expect(promise).toBeInstanceOf(Promise);
     const error = await getError(() => promise);
     expect(error).toBeInstanceOf(DelayError);
@@ -160,7 +166,7 @@ describe('cancellation and timer cleanup', () => {
     return state;
   };
 
-  it.each([0, 50])('removes its abort listener after a %ims delay resolves', async ms => {
+  it.each([0, 50])('removes its abort listener after a %ims delay resolves', async (ms) => {
     const controller = new AbortController();
     const listeners = countListeners(controller.signal);
     for (let i = 0; i < 3; i++) {
@@ -218,7 +224,9 @@ describe('cancellation and timer cleanup', () => {
 
   it('a throwing initial onProgress call rejects without leaking the interval', async () => {
     const promise = createBasicDelay(1000, {
-      onProgress: () => { throw new Error('first call'); },
+      onProgress: () => {
+        throw new Error('first call');
+      },
     });
     await expect(promise).rejects.toThrow('first call');
     expect(vi.getTimerCount()).toBe(0);
@@ -253,7 +261,9 @@ describe('cancellation and timer cleanup', () => {
   it('timeout() rejects immediately for an already-aborted signal', async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(delay.timeout(5000, undefined, { signal: controller.signal })).rejects.toMatchObject({
+    await expect(
+      delay.timeout(5000, undefined, { signal: controller.signal })
+    ).rejects.toMatchObject({
       code: DelayErrorCode.CANCELLED,
     });
     expect(vi.getTimerCount()).toBe(0);
@@ -329,7 +339,7 @@ describe('unref option (real Node timers)', () => {
   it('delay(2^31) still pending after 30ms with real timers', async () => {
     const controller = new AbortController();
     const promise = delay(2 ** 31, { signal: controller.signal });
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(await promiseState(promise)).toBe('pending');
     controller.abort();
     await expect(promise).rejects.toThrow(DelayError);
@@ -338,7 +348,9 @@ describe('unref option (real Node timers)', () => {
 
 describe('unhandled rejections', () => {
   let unhandled: unknown[];
-  const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+  const onUnhandled = (reason: unknown): void => {
+    unhandled.push(reason);
+  };
 
   beforeEach(() => {
     unhandled = [];
@@ -360,7 +372,9 @@ describe('unhandled rejections', () => {
 
   it('race(): a promise rejecting after the timeout won is not unhandled', async () => {
     let rejectLate: (error: Error) => void = () => undefined;
-    const late = new Promise<string>((_, reject) => { rejectLate = reject; });
+    const late = new Promise<string>((_, reject) => {
+      rejectLate = reject;
+    });
     await expect(delay.race([late], 5)).rejects.toMatchObject({ code: DelayErrorCode.TIMEOUT });
     rejectLate(new Error('late failure'));
     await flushMacrotask();
@@ -385,7 +399,7 @@ describe('human-readable duration strings', () => {
 
   it.each(['-5s', '5s garbage', 'abc 1m xyz', '1.2.3s', '5s!', 's5', '', '   ', '1h - 30m'])(
     'rejects %j instead of silently ignoring part of it',
-    input => {
+    (input) => {
       expect(() => parseTimeString(input)).toThrow(
         expect.objectContaining({ code: DelayErrorCode.INVALID_TIME_STRING })
       );
@@ -466,11 +480,14 @@ describe('retry options and backoff', () => {
 
   it('accepts attempts: Infinity and stops on success', async () => {
     let calls = 0;
-    const promise = retryDelay(() => {
-      calls++;
-      if (calls < 4) throw new Error('not yet');
-      return 'done';
-    }, { attempts: Infinity, delay: 10 });
+    const promise = retryDelay(
+      () => {
+        calls++;
+        if (calls < 4) throw new Error('not yet');
+        return 'done';
+      },
+      { attempts: Infinity, delay: 10 }
+    );
     await vi.advanceTimersByTimeAsync(1000);
     await expect(promise).resolves.toBe('done');
     expect(calls).toBe(4);
@@ -492,13 +509,17 @@ describe('jitter and random bounds', () => {
     expect(addJitter(1000, 1)).toBe(0);
   });
 
-  it.each([NaN, -0.1, 1.1, '0.5' as unknown as number])('addJitter rejects jitter %p', jitter => {
+  it.each([NaN, -0.1, 1.1, '0.5' as unknown as number])('addJitter rejects jitter %p', (jitter) => {
     expect(() => addJitter(1000, jitter)).toThrow(
       expect.objectContaining({ code: DelayErrorCode.INVALID_OPTIONS })
     );
   });
 
-  it.each([[NaN, 10], [0, Infinity], [0, NaN]])('randomBetween(%p, %p) is rejected', (min, max) => {
+  it.each([
+    [NaN, 10],
+    [0, Infinity],
+    [0, NaN],
+  ])('randomBetween(%p, %p) is rejected', (min, max) => {
     expect(() => randomBetween(min, max)).toThrow(
       expect.objectContaining({ code: DelayErrorCode.INVALID_TIME })
     );
@@ -513,8 +534,20 @@ describe('plugin system on the real delay instance', () => {
     logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
   afterEach(() => {
-    for (const name of ['logging', 'metrics', 'debug', 'custom', 'outer', 'inner', 'broken-destroy']) {
-      try { delay.unuse(name); } catch { /* not registered */ }
+    for (const name of [
+      'logging',
+      'metrics',
+      'debug',
+      'custom',
+      'outer',
+      'inner',
+      'broken-destroy',
+    ]) {
+      try {
+        delay.unuse(name);
+      } catch {
+        /* not registered */
+      }
     }
     logSpy.mockRestore();
     vi.useRealTimers();
@@ -526,7 +559,9 @@ describe('plugin system on the real delay instance', () => {
     vi.advanceTimersByTime(100);
     await promise;
     expect(logSpy).toHaveBeenCalledWith('[delay] Starting delay of 100ms');
-    expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/^\[delay\] Delay completed in \d+ms \(target: 100ms\)$/));
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[delay\] Delay completed in \d+ms \(target: 100ms\)$/)
+    );
 
     // Unit helpers and string durations go through the same pipeline.
     logSpy.mockClear();
@@ -583,7 +618,9 @@ describe('plugin system on the real delay instance', () => {
 
   it('createDebugPlugin() exposes delay.debug and removes it on unuse', () => {
     delay.use(createDebugPlugin());
-    expect((delay as unknown as Record<string, unknown>)['debug']).toMatchObject({ isDebugMode: true });
+    expect((delay as unknown as Record<string, unknown>)['debug']).toMatchObject({
+      isDebugMode: true,
+    });
     delay.unuse('debug');
     expect((delay as unknown as Record<string, unknown>)['debug']).toBeUndefined();
   });
@@ -608,7 +645,7 @@ describe('plugin system on the real delay instance', () => {
     const tracer = (name: string): DelayPlugin => ({
       name,
       version: '1.0.0',
-      wrap: next => async (ms, options) => {
+      wrap: (next) => async (ms, options) => {
         order.push(`${name}:before`);
         await next(ms, options);
         order.push(`${name}:after`);
@@ -626,7 +663,9 @@ describe('plugin system on the real delay instance', () => {
     const broken: DelayPlugin = {
       name: 'custom',
       version: '1.0.0',
-      init() { throw new Error('init failed'); },
+      init() {
+        throw new Error('init failed');
+      },
     };
     expect(() => delay.use(broken)).toThrow('init failed');
     expect(() => delay.use({ name: 'custom', version: '1.0.0' })).not.toThrow();
@@ -637,7 +676,9 @@ describe('plugin system on the real delay instance', () => {
       name: 'broken-destroy',
       version: '1.0.0',
       wrap: () => () => Promise.reject(new Error('should be unwrapped')),
-      destroy() { throw new Error('destroy failed'); },
+      destroy() {
+        throw new Error('destroy failed');
+      },
     };
     delay.use(plugin);
     expect(() => delay.unuse('broken-destroy')).toThrow('destroy failed');
@@ -658,7 +699,9 @@ describe('plugin system on the real delay instance', () => {
     manager.register({
       name: 'throws',
       version: '1',
-      wrap: () => () => { throw new Error('sync'); },
+      wrap: () => () => {
+        throw new Error('sync');
+      },
     });
     await expect(manager.run(10)).rejects.toThrow('sync');
     manager.clear();
@@ -676,7 +719,9 @@ describe('throttle/debounce typing', () => {
     // 1.0.3 constrained T to (...args: unknown[]) => unknown, which rejects
     // (query: string) => void under strictFunctionTypes (compile error).
     const seen: string[] = [];
-    const search = (query: string): void => { seen.push(query); };
+    const search = (query: string): void => {
+      seen.push(query);
+    };
     const debounced = delay.debounce(search, 100);
     const throttled = delay.throttle((id: number, label: string) => `${label}${id * 2}`, 100);
 

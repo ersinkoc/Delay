@@ -11,7 +11,7 @@ import {
   createIdleDelay,
   isRequestAnimationFrameAvailable,
   isRequestIdleCallbackAvailable,
-  getEnvironmentCapabilities
+  getEnvironmentCapabilities,
 } from '../../src/utils/browser';
 import { DelayError, DelayErrorCode } from '../../src/types/index';
 
@@ -26,13 +26,13 @@ const mockDocument = {
   readyState: 'loading',
   hidden: false,
   addEventListener: vi.fn(),
-  removeEventListener: vi.fn()
+  removeEventListener: vi.fn(),
 };
 
 // Mock window
 const mockWindow = {
   addEventListener: vi.fn(),
-  removeEventListener: vi.fn()
+  removeEventListener: vi.fn(),
 };
 
 describe('Browser Utilities', () => {
@@ -40,7 +40,7 @@ describe('Browser Utilities', () => {
     vi.clearAllMocks();
     mockDocument.readyState = 'loading';
     mockDocument.hidden = false;
-    
+
     // Reset global mocks
     (global as any).requestAnimationFrame = mockRequestAnimationFrame;
     (global as any).cancelAnimationFrame = mockCancelAnimationFrame;
@@ -136,7 +136,7 @@ describe('Browser Utilities', () => {
     it('should resolve with idle deadline when requestIdleCallback is available', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: vi.fn(() => 30)
+        timeRemaining: vi.fn(() => 30),
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -154,7 +154,7 @@ describe('Browser Utilities', () => {
       const options = { timeout: 1000 };
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: vi.fn(() => 30)
+        timeRemaining: vi.fn(() => 30),
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -180,7 +180,7 @@ describe('Browser Utilities', () => {
       delete (global as any).requestIdleCallback;
 
       const promise = idle({ timeout: 100 });
-      
+
       // Should not throw and should resolve
       const result = await promise;
       expect(result.didTimeout).toBe(false);
@@ -206,7 +206,7 @@ describe('Browser Utilities', () => {
 
     it('should wait for DOMContentLoaded event if document is loading', async () => {
       mockDocument.readyState = 'loading';
-      
+
       mockDocument.addEventListener.mockImplementation((event, handler) => {
         if (event === 'DOMContentLoaded') {
           setTimeout(() => handler(), 0);
@@ -216,8 +216,14 @@ describe('Browser Utilities', () => {
       const result = await waitForDOMReady();
 
       expect(result).toBeUndefined();
-      expect(mockDocument.addEventListener).toHaveBeenCalledWith('DOMContentLoaded', expect.any(Function));
-      expect(mockDocument.removeEventListener).toHaveBeenCalledWith('DOMContentLoaded', expect.any(Function));
+      expect(mockDocument.addEventListener).toHaveBeenCalledWith(
+        'DOMContentLoaded',
+        expect.any(Function)
+      );
+      expect(mockDocument.removeEventListener).toHaveBeenCalledWith(
+        'DOMContentLoaded',
+        expect.any(Function)
+      );
     });
 
     it('should throw error when document is not available', async () => {
@@ -239,7 +245,7 @@ describe('Browser Utilities', () => {
 
     it('should wait for load event if document is not complete', async () => {
       mockDocument.readyState = 'loading';
-      
+
       mockWindow.addEventListener.mockImplementation((event, handler) => {
         if (event === 'load') {
           setTimeout(() => handler(), 0);
@@ -272,7 +278,7 @@ describe('Browser Utilities', () => {
 
     it('should wait for visibility change event', async () => {
       mockDocument.hidden = true; // Currently hidden
-      
+
       mockDocument.addEventListener.mockImplementation((event, handler) => {
         if (event === 'visibilitychange') {
           setTimeout(() => {
@@ -285,14 +291,20 @@ describe('Browser Utilities', () => {
       const result = await waitForVisibilityChange(true);
 
       expect(result).toBeUndefined();
-      expect(mockDocument.addEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
-      expect(mockDocument.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+      expect(mockDocument.addEventListener).toHaveBeenCalledWith(
+        'visibilitychange',
+        expect.any(Function)
+      );
+      expect(mockDocument.removeEventListener).toHaveBeenCalledWith(
+        'visibilitychange',
+        expect.any(Function)
+      );
     });
 
     it('should continue listening until target visibility is reached', async () => {
       mockDocument.hidden = true;
       let eventHandler: ((...args: unknown[]) => void) | undefined;
-      
+
       mockDocument.addEventListener.mockImplementation((event, handler) => {
         if (event === 'visibilitychange') {
           eventHandler = handler;
@@ -340,7 +352,7 @@ describe('Browser Utilities', () => {
     it('should be an alias for idle with timeout', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: vi.fn(() => 30)
+        timeRemaining: vi.fn(() => 30),
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -357,7 +369,7 @@ describe('Browser Utilities', () => {
     it('should use default timeout', async () => {
       const mockDeadline = {
         didTimeout: false,
-        timeRemaining: vi.fn(() => 30)
+        timeRemaining: vi.fn(() => 30),
       };
 
       mockRequestIdleCallback.mockImplementation((callback) => {
@@ -404,7 +416,7 @@ describe('Browser Utilities', () => {
         hasRequestIdleCallback: true,
         hasPerformanceNow: true,
         hasDocument: true,
-        hasWindow: true
+        hasWindow: true,
       });
     });
 
@@ -422,7 +434,7 @@ describe('Browser Utilities', () => {
         hasRequestIdleCallback: false,
         hasPerformanceNow: false,
         hasDocument: false,
-        hasWindow: false
+        hasWindow: false,
       });
     });
 

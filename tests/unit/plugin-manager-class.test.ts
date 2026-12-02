@@ -8,7 +8,7 @@ describe('PluginManager Class', () => {
 
   beforeEach(() => {
     pluginManager = new PluginManager();
-    
+
     // Create mock delay instance
     mockDelayInstance = {
       ms: vi.fn(),
@@ -33,7 +33,7 @@ describe('PluginManager Class', () => {
       debounce: vi.fn(),
       nextFrame: vi.fn(),
       idle: vi.fn(),
-      use: vi.fn()
+      use: vi.fn(),
     } as any;
   });
 
@@ -41,7 +41,7 @@ describe('PluginManager Class', () => {
     it('should register a plugin', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
@@ -53,12 +53,12 @@ describe('PluginManager Class', () => {
     it('should throw error when registering plugin with existing name', () => {
       const plugin1: DelayPlugin = {
         name: 'duplicate-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       const plugin2: DelayPlugin = {
         name: 'duplicate-plugin',
-        version: '2.0.0'
+        version: '2.0.0',
       };
 
       pluginManager.register(plugin1);
@@ -73,7 +73,7 @@ describe('PluginManager Class', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: initSpy
+        init: initSpy,
       };
 
       pluginManager.setDelayInstance(mockDelayInstance);
@@ -87,7 +87,7 @@ describe('PluginManager Class', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: initSpy
+        init: initSpy,
       };
 
       pluginManager.register(plugin);
@@ -102,7 +102,7 @@ describe('PluginManager Class', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        destroy: destroySpy
+        destroy: destroySpy,
       };
 
       pluginManager.register(plugin);
@@ -123,11 +123,11 @@ describe('PluginManager Class', () => {
     it('should handle plugin without destroy method', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
-      
+
       expect(() => pluginManager.unregister('test-plugin')).not.toThrow();
       expect(pluginManager.has('test-plugin')).toBe(false);
     });
@@ -137,11 +137,11 @@ describe('PluginManager Class', () => {
     it('should return registered plugin', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
-      
+
       expect(pluginManager.get('test-plugin')).toBe(plugin);
     });
 
@@ -154,11 +154,11 @@ describe('PluginManager Class', () => {
     it('should return true for registered plugin', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
-      
+
       expect(pluginManager.has('test-plugin')).toBe(true);
     });
 
@@ -195,13 +195,13 @@ describe('PluginManager Class', () => {
       const plugin1: DelayPlugin = {
         name: 'plugin1',
         version: '1.0.0',
-        destroy: destroySpy1
+        destroy: destroySpy1,
       };
 
       const plugin2: DelayPlugin = {
         name: 'plugin2',
         version: '1.0.0',
-        destroy: destroySpy2
+        destroy: destroySpy2,
       };
 
       pluginManager.register(plugin1);
@@ -224,11 +224,11 @@ describe('PluginManager Class', () => {
         version: '1.0.0',
         destroy: vi.fn(() => {
           throw new Error('Destroy error');
-        })
+        }),
       };
 
       pluginManager.register(plugin);
-      
+
       expect(() => pluginManager.clear()).not.toThrow();
       expect(consoleSpy).toHaveBeenCalledWith(
         'Error destroying plugin error-plugin:',
@@ -241,11 +241,11 @@ describe('PluginManager Class', () => {
     it('should handle plugins without destroy method', () => {
       const plugin: DelayPlugin = {
         name: 'no-destroy',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
-      
+
       expect(() => pluginManager.clear()).not.toThrow();
       expect(pluginManager.list()).toHaveLength(0);
     });
@@ -254,17 +254,17 @@ describe('PluginManager Class', () => {
   describe('setDelayInstance', () => {
     it('should set delay instance', () => {
       pluginManager.setDelayInstance(mockDelayInstance);
-      
+
       // Test by registering a plugin with init
       const initSpy = vi.fn();
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: initSpy
+        init: initSpy,
       };
 
       pluginManager.register(plugin);
-      
+
       expect(initSpy).toHaveBeenCalledWith(mockDelayInstance);
     });
   });
@@ -277,13 +277,13 @@ describe('PluginManager Class', () => {
       const plugin1: DelayPlugin = {
         name: 'plugin1',
         version: '1.0.0',
-        init: initSpy1
+        init: initSpy1,
       };
 
       const plugin2: DelayPlugin = {
         name: 'plugin2',
         version: '1.0.0',
-        init: initSpy2
+        init: initSpy2,
       };
 
       pluginManager.register(plugin1);
@@ -308,7 +308,7 @@ describe('PluginManager Class', () => {
         version: '1.0.0',
         init: vi.fn(() => {
           throw new Error('Init error');
-        })
+        }),
       };
 
       pluginManager.register(plugin);
@@ -326,12 +326,12 @@ describe('PluginManager Class', () => {
     it('should handle plugins without init method', () => {
       const plugin: DelayPlugin = {
         name: 'no-init',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
       pluginManager.setDelayInstance(mockDelayInstance);
-      
+
       expect(() => pluginManager.initializeAll()).not.toThrow();
     });
   });

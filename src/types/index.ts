@@ -80,7 +80,8 @@ export interface DebounceOptions {
   maxWait?: number;
 }
 
-export type TimeUnit = 'ms' | 'milliseconds' | 'seconds' | 's' | 'minutes' | 'm' | 'hours' | 'h' | 'days' | 'd';
+export type TimeUnit =
+  'ms' | 'milliseconds' | 'seconds' | 's' | 'minutes' | 'm' | 'hours' | 'h' | 'days' | 'd';
 
 export interface TimeString {
   value: number;

@@ -18,21 +18,30 @@ writeFileSync(
     `const options: DelayOptions = { unref: true };\n` +
     `export const p: Promise<void> = delay(1, options).then(() => delay.seconds(0));\n` +
     `export const isError = (e: unknown): boolean => e instanceof DelayError;\n` +
-    `export const search = delay.debounce((query: string): number => query.length, 10);\n`,
+    `export const search = delay.debounce((query: string): number => query.length, 10);\n`
 );
 writeFileSync(
   'usage.cts',
   `import lib = require('@oxog/delay');\n` +
-    `export const p: Promise<void> = lib.default(1).then(() => lib.delay.for('1ms'));\n`,
+    `export const p: Promise<void> = lib.default(1).then(() => lib.delay.for('1ms'));\n`
 );
 execFileSync(
   process.execPath,
   [
     join(root, 'node_modules/typescript/bin/tsc'),
-    '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext',
-    '--types', 'node', '--typeRoots', join(root, 'node_modules/@types'),
-    'usage.mts', 'usage.cts',
+    '--noEmit',
+    '--strict',
+    '--module',
+    'NodeNext',
+    '--moduleResolution',
+    'NodeNext',
+    '--types',
+    'node',
+    '--typeRoots',
+    join(root, 'node_modules/@types'),
+    'usage.mts',
+    'usage.cts',
   ],
-  { stdio: 'inherit' },
+  { stdio: 'inherit' }
 );
 console.log('Type usage ok');

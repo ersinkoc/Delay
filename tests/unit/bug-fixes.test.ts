@@ -29,9 +29,9 @@ describe('Bug Fix Regression Tests', () => {
       const controller = new AbortController();
       controller.abort();
 
-      await expect(
-        whileDelay(() => false, { signal: controller.signal })
-      ).rejects.toThrow(DelayError);
+      await expect(whileDelay(() => false, { signal: controller.signal })).rejects.toThrow(
+        DelayError
+      );
 
       const error = await getError(() => whileDelay(() => false, { signal: controller.signal }));
       expect(error).toBeInstanceOf(DelayError);
@@ -46,9 +46,9 @@ describe('Bug Fix Regression Tests', () => {
 
       // whileDelay will keep checking while condition is true
       // We pass () => true so it keeps waiting, allowing the abort to happen
-      await expect(
-        whileDelay(() => true, { signal: controller.signal })
-      ).rejects.toThrow(DelayError);
+      await expect(whileDelay(() => true, { signal: controller.signal })).rejects.toThrow(
+        DelayError
+      );
 
       const error = await getError(async () => {
         const controller2 = new AbortController();

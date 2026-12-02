@@ -27,7 +27,12 @@ export class PluginManager {
   }
 
   register(plugin: DelayPlugin): void {
-    if (!plugin || typeof plugin !== 'object' || typeof plugin.name !== 'string' || plugin.name === '') {
+    if (
+      !plugin ||
+      typeof plugin !== 'object' ||
+      typeof plugin.name !== 'string' ||
+      plugin.name === ''
+    ) {
       throw new DelayError(
         'Plugin must be an object with a non-empty string "name"',
         DelayErrorCode.INVALID_OPTIONS,
@@ -108,10 +113,7 @@ export class PluginManager {
 
   initializeAll(): void {
     if (!this.delayInstance) {
-      throw new DelayError(
-        'Delay instance not set',
-        DelayErrorCode.INVALID_OPTIONS
-      );
+      throw new DelayError('Delay instance not set', DelayErrorCode.INVALID_OPTIONS);
     }
 
     for (const plugin of this.plugins.values()) {

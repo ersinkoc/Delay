@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getError } from '../helpers/get-error';
-import { 
-  addJitter, 
-  randomBetween, 
-  calculateBackoffDelay 
-} from '../../src/utils/random';
+import { addJitter, randomBetween, calculateBackoffDelay } from '../../src/utils/random';
 import { DelayError, DelayErrorCode } from '../../src/types/index';
 
 describe('Random Utilities', () => {
@@ -12,7 +8,7 @@ describe('Random Utilities', () => {
     it('should add jitter within specified range', () => {
       const baseMs = 1000;
       const jitter = 0.1; // 10%
-      
+
       // Run multiple times to test randomness
       for (let i = 0; i < 100; i++) {
         const result = addJitter(baseMs, jitter);
@@ -36,7 +32,7 @@ describe('Random Utilities', () => {
     it('should never return negative values', () => {
       const baseMs = 100;
       const jitter = 1; // 100% jitter
-      
+
       for (let i = 0; i < 100; i++) {
         const result = addJitter(baseMs, jitter);
         expect(result).toBeGreaterThanOrEqual(0);
@@ -68,7 +64,7 @@ describe('Random Utilities', () => {
     it('should return values within specified range', () => {
       const min = 100;
       const max = 200;
-      
+
       for (let i = 0; i < 100; i++) {
         const result = randomBetween(min, max);
         expect(result).toBeGreaterThanOrEqual(min);

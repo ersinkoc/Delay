@@ -56,10 +56,7 @@ function checkDelayResult(delayMs: unknown, attempt: number, lastError: Error): 
   return delayMs;
 }
 
-export async function retryDelay<T>(
-  fn: () => T | Promise<T>,
-  options: RetryOptions
-): Promise<T> {
+export async function retryDelay<T>(fn: () => T | Promise<T>, options: RetryOptions): Promise<T> {
   validateFunction(fn, 'retry function');
   validateRetryOptions(options);
 
@@ -102,7 +99,7 @@ export async function retryDelay<T>(
         throw new DelayError(
           `Retry exhausted after ${attempts} attempts: ${lastError.message}`,
           DelayErrorCode.RETRY_EXHAUSTED,
-          { 
+          {
             attempts,
             lastError: lastError.message,
             originalError: lastError,
@@ -125,13 +122,7 @@ export async function retryDelay<T>(
       if (typeof delay === 'function') {
         delayMs = checkDelayResult(delay(attempt), attempt, lastError);
       } else {
-        delayMs = calculateBackoffDelay(
-          delay,
-          attempt,
-          backoff,
-          backoffFactor,
-          maxDelay
-        );
+        delayMs = calculateBackoffDelay(delay, attempt, backoff, backoffFactor, maxDelay);
       }
 
       // Wait before next attempt
@@ -142,18 +133,14 @@ export async function retryDelay<T>(
   }
 
   // This should never be reached due to validation (attempts >= 1), but provide fallback
-  throw lastError || new DelayError(
-    'Retry failed with unknown error',
-    DelayErrorCode.RETRY_EXHAUSTED,
-    { attempts }
+  throw (
+    lastError ||
+    new DelayError('Retry failed with unknown error', DelayErrorCode.RETRY_EXHAUSTED, { attempts })
   );
 }
 
 export function createRetryWithDefaults(defaultOptions: Partial<RetryOptions>) {
-  return function<T>(
-    fn: () => T | Promise<T>,
-    options?: Partial<RetryOptions>
-  ): Promise<T> {
+  return function <T>(fn: () => T | Promise<T>, options?: Partial<RetryOptions>): Promise<T> {
     const mergedOptions = { ...defaultOptions, ...options } as RetryOptions;
     return retryDelay(fn, mergedOptions);
   };

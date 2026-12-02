@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
-import {
-  createDebugPlugin
-} from '../../src/plugins/plugin-manager';
+import { createDebugPlugin } from '../../src/plugins/plugin-manager';
 import { type DelayInstance } from '../../src/types/index';
 
 describe('Plugin Functions', () => {
@@ -13,7 +11,6 @@ describe('Plugin Functions', () => {
   let consoleDebugSpy: MockInstance;
 
   beforeEach(() => {
-
     // Create spies
     consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     consoleInfoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -23,7 +20,7 @@ describe('Plugin Functions', () => {
 
     // Create a mock delay function
     const mockDelayFunction = vi.fn().mockResolvedValue(undefined);
-    
+
     // Create mock delay instance with all required methods
     mockDelayInstance = Object.assign(mockDelayFunction, {
       ms: vi.fn(),
@@ -49,7 +46,7 @@ describe('Plugin Functions', () => {
       nextFrame: vi.fn(),
       idle: vi.fn(),
       use: vi.fn(),
-      bind: vi.fn(() => mockDelayFunction)
+      bind: vi.fn(() => mockDelayFunction),
     }) as any;
   });
 
@@ -65,7 +62,7 @@ describe('Plugin Functions', () => {
   describe('createDebugPlugin', () => {
     it('should create debug plugin with correct metadata', () => {
       const plugin = createDebugPlugin();
-      
+
       expect(plugin.name).toBe('debug');
       expect(plugin.version).toBe('1.0.0');
       expect(plugin.init).toBeDefined();
@@ -74,9 +71,9 @@ describe('Plugin Functions', () => {
 
     it('should add debug functionality to delay instance', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
       expect(debug).toBeDefined();
       expect(debug.isDebugMode).toBe(true);
@@ -87,48 +84,48 @@ describe('Plugin Functions', () => {
 
     it('should allow setting log level', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
       debug.setLogLevel('error');
-      
+
       expect(debug.logLevel).toBe('error');
     });
 
     it('should log messages with data when debug mode is enabled', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
       debug.log('info', 'Test message', { data: 'test' });
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledWith('[delay:info] Test message', { data: 'test' });
     });
 
     it('should log messages without data when debug mode is enabled', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
       debug.log('info', 'Test message without data');
-      
+
       expect(consoleInfoSpy).toHaveBeenCalledWith('[delay:info] Test message without data');
     });
 
     it('should handle different log levels', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
-      
+
       debug.log('warn', 'Warning message');
       debug.log('error', 'Error message');
       debug.log('debug', 'Debug message');
-      
+
       expect(consoleWarnSpy).toHaveBeenCalledWith('[delay:warn] Warning message');
       expect(consoleErrorSpy).toHaveBeenCalledWith('[delay:error] Error message');
       expect(consoleDebugSpy).toHaveBeenCalledWith('[delay:debug] Debug message');
@@ -136,21 +133,21 @@ describe('Plugin Functions', () => {
 
     it('should not log when debug mode is disabled', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.init!(mockDelayInstance);
-      
+
       const debug = (mockDelayInstance as any).debug;
       debug.isDebugMode = false;
       debug.log('info', 'Test message');
-      
+
       expect(consoleInfoSpy).not.toHaveBeenCalled();
     });
 
     it('should log destroy message', () => {
       const plugin = createDebugPlugin();
-      
+
       plugin.destroy!();
-      
+
       expect(consoleLogSpy).toHaveBeenCalledWith('[delay] Debug plugin destroyed');
     });
   });

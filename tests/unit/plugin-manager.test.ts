@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
-import {
-  PluginManager,
-  createDebugPlugin
-} from '../../src/plugins/plugin-manager';
+import { PluginManager, createDebugPlugin } from '../../src/plugins/plugin-manager';
 import { type DelayPlugin, type DelayInstance } from '../../src/types/index';
 
 describe('Plugin Manager', () => {
@@ -35,7 +32,7 @@ describe('Plugin Manager', () => {
       debounce: vi.fn(),
       nextFrame: vi.fn(),
       idle: vi.fn(),
-      use: vi.fn()
+      use: vi.fn(),
     } as any;
   });
 
@@ -43,7 +40,7 @@ describe('Plugin Manager', () => {
     it('should register a plugin', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       pluginManager.register(plugin);
@@ -55,12 +52,12 @@ describe('Plugin Manager', () => {
     it('should throw error when registering plugin with existing name', () => {
       const plugin1: DelayPlugin = {
         name: 'duplicate-plugin',
-        version: '1.0.0'
+        version: '1.0.0',
       };
 
       const plugin2: DelayPlugin = {
         name: 'duplicate-plugin',
-        version: '2.0.0'
+        version: '2.0.0',
       };
 
       pluginManager.register(plugin1);
@@ -75,7 +72,7 @@ describe('Plugin Manager', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: initSpy
+        init: initSpy,
       };
 
       pluginManager.setDelayInstance(mockDelayInstance);
@@ -89,7 +86,7 @@ describe('Plugin Manager', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        init: initSpy
+        init: initSpy,
       };
 
       pluginManager.setDelayInstance(mockDelayInstance);
@@ -103,7 +100,7 @@ describe('Plugin Manager', () => {
       const plugin: DelayPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        destroy: destroySpy
+        destroy: destroySpy,
       };
 
       pluginManager.register(plugin);
@@ -142,13 +139,13 @@ describe('Plugin Manager', () => {
       const plugin1: DelayPlugin = {
         name: 'plugin1',
         version: '1.0.0',
-        destroy: destroySpy1
+        destroy: destroySpy1,
       };
 
       const plugin2: DelayPlugin = {
         name: 'plugin2',
         version: '1.0.0',
-        destroy: destroySpy2
+        destroy: destroySpy2,
       };
 
       pluginManager.register(plugin1);
@@ -171,11 +168,11 @@ describe('Plugin Manager', () => {
         version: '1.0.0',
         destroy: vi.fn(() => {
           throw new Error('Destroy error');
-        })
+        }),
       };
 
       pluginManager.register(plugin);
-      
+
       expect(() => pluginManager.clear()).not.toThrow();
       expect(consoleSpy).toHaveBeenCalledWith(
         'Error destroying plugin error-plugin:',
@@ -192,13 +189,13 @@ describe('Plugin Manager', () => {
       const plugin1: DelayPlugin = {
         name: 'plugin1',
         version: '1.0.0',
-        init: initSpy1
+        init: initSpy1,
       };
 
       const plugin2: DelayPlugin = {
         name: 'plugin2',
         version: '1.0.0',
-        init: initSpy2
+        init: initSpy2,
       };
 
       pluginManager.register(plugin1);
@@ -223,7 +220,7 @@ describe('Plugin Manager', () => {
         version: '1.0.0',
         init: vi.fn(() => {
           throw new Error('Init error');
-        })
+        }),
       };
 
       pluginManager.register(plugin);
@@ -304,7 +301,7 @@ describe('Plugin Manager', () => {
         plugin.init!(mockDelayInstance);
 
         const debug = (mockDelayInstance as any).debug;
-        
+
         // Test logging without data parameter (covers line 163)
         debug.log('info', 'Test message without data');
 
@@ -320,7 +317,7 @@ describe('Plugin Manager', () => {
         plugin.init!(mockDelayInstance);
 
         const debug = (mockDelayInstance as any).debug;
-        
+
         // Test different log levels without data
         debug.log('warn', 'Warning message');
         debug.log('error', 'Error message');

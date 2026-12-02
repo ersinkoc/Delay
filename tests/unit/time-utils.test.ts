@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { 
-  parseTimeString, 
-  parseTimeUntil, 
+import {
+  parseTimeString,
+  parseTimeUntil,
   convertToMs,
   getHighResolutionTime,
-  TIME_UNITS 
+  TIME_UNITS,
 } from '../../src/utils/time';
 import { DelayError } from '../../src/types/index';
 
@@ -119,22 +119,22 @@ describe('Time Utilities', () => {
       const now = new Date();
       const targetTime = new Date(now);
       targetTime.setHours(14, 30, 0, 0);
-      
+
       // If target time has passed today, it should be tomorrow
       if (targetTime <= now) {
         targetTime.setDate(targetTime.getDate() + 1);
       }
-      
+
       const expectedMs = targetTime.getTime() - now.getTime();
       const actualMs = parseTimeUntil('14:30');
-      
+
       // Allow small time difference due to execution time
       expect(Math.abs(actualMs - expectedMs)).toBeLessThan(100);
     });
 
     it('should parse 12-hour format with AM/PM', () => {
       const now = new Date();
-      
+
       // Test 2:30 PM
       const targetTime1 = new Date(now);
       targetTime1.setHours(14, 30, 0, 0);
@@ -144,7 +144,7 @@ describe('Time Utilities', () => {
       const expectedMs1 = targetTime1.getTime() - now.getTime();
       const actualMs1 = parseTimeUntil('2:30 PM');
       expect(Math.abs(actualMs1 - expectedMs1)).toBeLessThan(100);
-      
+
       // Test 11:00 AM
       const targetTime2 = new Date(now);
       targetTime2.setHours(11, 0, 0, 0);
@@ -158,7 +158,7 @@ describe('Time Utilities', () => {
 
     it('should handle midnight correctly', () => {
       const now = new Date();
-      
+
       // Test 00:00
       const targetTime1 = new Date(now);
       targetTime1.setHours(0, 0, 0, 0);
@@ -178,11 +178,11 @@ describe('Time Utilities', () => {
       const now = new Date();
       const targetTime = new Date(now);
       targetTime.setHours(12, 0, 0, 0);
-      
+
       if (targetTime <= now) {
         targetTime.setDate(targetTime.getDate() + 1);
       }
-      
+
       const expectedMs = targetTime.getTime() - now.getTime();
       const actualMs = parseTimeUntil('12:00 PM');
       expect(Math.abs(actualMs - expectedMs)).toBeLessThan(100);
@@ -192,12 +192,12 @@ describe('Time Utilities', () => {
       const now = new Date();
       const targetTime = new Date(now);
       targetTime.setHours(9, 0, 0, 0);
-      
+
       // This should always go to next day if current time > 9:00 AM
       if (targetTime <= now) {
         targetTime.setDate(targetTime.getDate() + 1);
       }
-      
+
       const expectedMs = targetTime.getTime() - now.getTime();
       const actualMs = parseTimeUntil('09:00');
       expect(Math.abs(actualMs - expectedMs)).toBeLessThan(100);
@@ -227,7 +227,7 @@ describe('Time Utilities', () => {
 
     it('should handle AM/PM case variations', () => {
       const now = new Date();
-      
+
       // Test 2:30 PM in different cases
       const targetTime1 = new Date(now);
       targetTime1.setHours(14, 30, 0, 0);
@@ -235,10 +235,10 @@ describe('Time Utilities', () => {
         targetTime1.setDate(targetTime1.getDate() + 1);
       }
       const expectedMs1 = targetTime1.getTime() - now.getTime();
-      
+
       expect(Math.abs(parseTimeUntil('2:30 pm') - expectedMs1)).toBeLessThan(100);
       expect(Math.abs(parseTimeUntil('2:30 PM') - expectedMs1)).toBeLessThan(100);
-      
+
       // Test 2:30 AM
       const targetTime2 = new Date(now);
       targetTime2.setHours(2, 30, 0, 0);
@@ -246,7 +246,7 @@ describe('Time Utilities', () => {
         targetTime2.setDate(targetTime2.getDate() + 1);
       }
       const expectedMs2 = targetTime2.getTime() - now.getTime();
-      
+
       expect(Math.abs(parseTimeUntil('2:30 Am') - expectedMs2)).toBeLessThan(100);
     });
   });
@@ -267,7 +267,7 @@ describe('Time Utilities', () => {
     it('should use performance.now when available', () => {
       const originalPerformance = global.performance;
       global.performance = {
-        now: vi.fn(() => 12345.678)
+        now: vi.fn(() => 12345.678),
       } as any;
 
       const time = getHighResolutionTime();
@@ -280,10 +280,10 @@ describe('Time Utilities', () => {
     it('should use process.hrtime when performance.now is not available', () => {
       const originalPerformance = global.performance;
       const originalProcess = global.process;
-      
+
       delete (global as any).performance;
       global.process = {
-        hrtime: vi.fn(() => [1, 500000000]) // 1.5 seconds
+        hrtime: vi.fn(() => [1, 500000000]), // 1.5 seconds
       } as any;
 
       const time = getHighResolutionTime();
@@ -298,7 +298,7 @@ describe('Time Utilities', () => {
       const originalPerformance = global.performance;
       const originalProcess = global.process;
       const originalDateNow = Date.now;
-      
+
       delete (global as any).performance;
       delete (global as any).process;
       Date.now = vi.fn(() => 1640995200000);
