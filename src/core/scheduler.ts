@@ -13,17 +13,15 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
   }> = [];
   
   let batchTimeoutId: NodeJS.Timeout | number | undefined;
-  let isProcessing = false;
 
-  const processBatch = async (): Promise<void> => {
-    // Guard against concurrent execution and empty queue
-    if (isProcessing || pendingDelays.length === 0) {
+  // Starts the delays of up to `maxBatchSize` queued items. Their timers run
+  // independently, so items left for the next batch start one window later
+  // instead of waiting for the longest delay of this batch to finish.
+  const processBatch = (): void => {
+    batchTimeoutId = undefined;
+    if (pendingDelays.length === 0) {
       return;
     }
-
-    // Set processing flag immediately to prevent re-entry
-    isProcessing = true;
-    batchTimeoutId = undefined;
 
     // Group delays by duration for efficiency
     const delayGroups = new Map<number, Array<{ resolve: () => void; reject: (error: Error) => void }>>();
@@ -36,18 +34,17 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
       delayGroups.set(item.ms, group);
     }
 
-    // Process each group
-    const promises = Array.from(delayGroups.entries()).map(async ([ms, items]) => {
-      try {
-        await createBasicDelay(ms);
-        items.forEach(item => item.resolve());
-      } catch (error) {
-        items.forEach(item => item.reject(error as Error));
-      }
-    });
-
-    await Promise.all(promises);
-    isProcessing = false;
+    // Process each group; each settles its own items and never rejects.
+    for (const [ms, items] of delayGroups) {
+      void (async (): Promise<void> => {
+        try {
+          await createBasicDelay(ms);
+          items.forEach(item => item.resolve());
+        } catch (error) {
+          items.forEach(item => item.reject(error as Error));
+        }
+      })();
+    }
 
     // Schedule next batch if there are more items
     if (pendingDelays.length > 0) {
@@ -56,9 +53,8 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
   };
 
   const scheduleBatch = (): void => {
-    if (batchTimeoutId === undefined && !isProcessing) {
-      // processBatch settles every queued delay itself and never rejects.
-      batchTimeoutId = setTimeout(() => void processBatch(), batchWindow);
+    if (batchTimeoutId === undefined) {
+      batchTimeoutId = setTimeout(processBatch, batchWindow);
     }
   };
 
@@ -75,7 +71,7 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
         clearTimeout(batchTimeoutId);
         batchTimeoutId = undefined;
       }
-      void processBatch();
+      processBatch();
     },
 
     clear(): void {
@@ -88,7 +84,6 @@ export function createBatchScheduler(options: BatchDelayOptions = {}): BatchSche
       const error = new Error('Batch scheduler cleared');
       pendingDelays.forEach(item => item.reject(error));
       pendingDelays.length = 0;
-      isProcessing = false;
     },
   };
 }

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+- **`delay.batch()`: delays beyond `maxBatchSize` waited for the whole previous batch.**
+  With `maxBatchSize: 1`, `add(1000)` followed by `add(10)` resolved the 10 ms delay
+  after ~1 s, because the next batch only started once every delay of the current one
+  had finished. Each batch's delays now run independently and the next batch starts
+  one `batchWindow` later. `clear()` still rejects queued delays; delays that already
+  started still resolve.
+- **`delay.random()` resolved immediately for a negative duration.** `delay.random(-5000)`
+  (and `addJitter(-5000, j)`) clamped the value to 0 instead of rejecting like
+  `delay(-5000)`. A negative base now rejects (throws for `addJitter`) with
+  `NEGATIVE_DELAY`, and a non-finite base with `INVALID_TIME`.
+
 ## [1.2.0] - 2026-12-02
 
 ### Changed

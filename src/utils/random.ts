@@ -1,6 +1,10 @@
 import { DelayError, DelayErrorCode } from '../types/index.js';
+import { validateDelay } from './validation.js';
 
 export function addJitter(ms: number, jitter: number): number {
+  // Same rules as delay(ms): a negative base must not be clamped to 0 (and
+  // resolve immediately), and a non-finite one is reported as such.
+  validateDelay(ms);
   // Written as a negated range check so NaN / non-numbers are rejected too.
   if (typeof jitter !== 'number' || !(jitter >= 0 && jitter <= 1)) {
     throw new DelayError(
