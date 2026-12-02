@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Changed
 - The package is now `"type": "module"` and is built with tsup into a single bundled
   file per format: `dist/index.js` (ESM) with `dist/index.d.ts`, and `dist/index.cjs`
