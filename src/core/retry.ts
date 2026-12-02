@@ -2,6 +2,59 @@ import { type RetryOptions, DelayError, DelayErrorCode } from '../types/index.js
 import { validateRetryOptions, validateFunction } from '../utils/validation.js';
 import { calculateBackoffDelay } from '../utils/random.js';
 import { createBasicDelay } from './delay.js';
+import { createCancelledError } from '../utils/timer.js';
+
+/**
+ * Runs one attempt. With a signal, the attempt rejects with the cancellation
+ * error as soon as the signal aborts (the attempt's own result is ignored).
+ */
+function runAttempt<T>(fn: () => T | Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  let pending: Promise<T>;
+  try {
+    pending = Promise.resolve(fn());
+  } catch (error) {
+    pending = Promise.reject(error);
+  }
+  if (!signal) {
+    return pending;
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      reject(createCancelledError(signal));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    pending.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      }
+    );
+  });
+}
+
+/** The value a `delay` function returned, checked like `delay(ms)` checks `ms`. */
+function checkDelayResult(delayMs: unknown, attempt: number, lastError: Error): number {
+  if (typeof delayMs !== 'number' || !Number.isFinite(delayMs)) {
+    throw new DelayError(
+      `Retry delay function returned an invalid delay for attempt ${attempt}: ${String(delayMs)} (expected a finite number of milliseconds)`,
+      DelayErrorCode.INVALID_TIME,
+      { attempt, delay: delayMs, lastError: lastError.message, originalError: lastError }
+    );
+  }
+  if (delayMs < 0) {
+    throw new DelayError(
+      `Retry delay function returned a negative delay for attempt ${attempt}: ${delayMs}`,
+      DelayErrorCode.NEGATIVE_DELAY,
+      { attempt, delay: delayMs, lastError: lastError.message, originalError: lastError }
+    );
+  }
+  return delayMs;
+}
 
 export async function retryDelay<T>(
   fn: () => T | Promise<T>,
@@ -18,15 +71,25 @@ export async function retryDelay<T>(
     maxDelay = Infinity,
     onRetry,
     retryIf,
+    signal,
   } = options;
 
   let lastError: Error | undefined;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (signal?.aborted) {
+      throw createCancelledError(signal);
+    }
+
     try {
-      const result = await fn();
+      const result = await runAttempt(fn, signal);
       return result;
     } catch (error) {
+      // Aborted while the attempt ran: stop instead of retrying
+      if (signal?.aborted) {
+        throw createCancelledError(signal);
+      }
+
       lastError = error instanceof Error ? error : new Error(String(error));
 
       // Check if we should retry this error
@@ -60,7 +123,7 @@ export async function retryDelay<T>(
       // Calculate delay for next attempt
       let delayMs: number;
       if (typeof delay === 'function') {
-        delayMs = delay(attempt);
+        delayMs = checkDelayResult(delay(attempt), attempt, lastError);
       } else {
         delayMs = calculateBackoffDelay(
           delay,
@@ -73,7 +136,7 @@ export async function retryDelay<T>(
 
       // Wait before next attempt
       if (delayMs > 0) {
-        await createBasicDelay(delayMs);
+        await createBasicDelay(delayMs, { signal });
       }
     }
   }

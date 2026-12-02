@@ -5,6 +5,21 @@ import { validateDelay } from '../utils/validation.js';
 
 export function createBatchScheduler(options: BatchDelayOptions = {}): BatchScheduler {
   const { maxBatchSize = 100, batchWindow = 16 } = options; // 16ms ≈ 1 frame
+
+  if (typeof maxBatchSize !== 'number' || !Number.isInteger(maxBatchSize) || maxBatchSize < 1) {
+    throw new DelayError(
+      `maxBatchSize must be an integer of at least 1, got ${String(maxBatchSize)}`,
+      DelayErrorCode.INVALID_OPTIONS,
+      { maxBatchSize }
+    );
+  }
+  if (typeof batchWindow !== 'number' || !Number.isFinite(batchWindow) || batchWindow < 0) {
+    throw new DelayError(
+      `batchWindow must be a non-negative finite number, got ${String(batchWindow)}`,
+      DelayErrorCode.INVALID_OPTIONS,
+      { batchWindow }
+    );
+  }
   
   const pendingDelays: Array<{
     ms: number;
@@ -118,58 +133,4 @@ export async function preciseDelay(ms: number): Promise<void> {
       );
     }
   }
-}
-
-export class DelayScheduler {
-  private scheduler = createBatchScheduler();
-  
-  schedule(ms: number): Promise<void> {
-    return this.scheduler.add(ms);
-  }
-  
-  flush(): void {
-    this.scheduler.flush();
-  }
-  
-  clear(): void {
-    this.scheduler.clear();
-  }
-}
-
-export function createDriftCompensatedTimer(
-  callback: () => void,
-  interval: number
-): () => void {
-  const start = getHighResolutionTime();
-  let count = 0;
-  let timeoutId: NodeJS.Timeout | number;
-  
-  const tick = (): void => {
-    count++;
-    const target = start + count * interval;
-    const current = getHighResolutionTime();
-    const drift = current - target;
-
-    // Detect if time went backwards (drift is very negative)
-    if (drift < -interval) {
-      console.warn('System time appears to have jumped backwards, resetting drift compensation');
-      // When time jumps backwards, use the standard interval without drift compensation
-      // (BUG-001 FIX: Previous logic had adjustedDrift always equal 0 due to math cancellation)
-      callback();
-      timeoutId = setTimeout(tick, interval);
-      return;
-    }
-
-    callback();
-
-    // Clamp nextInterval to reasonable bounds (0 to 2x interval)
-    const nextInterval = Math.max(0, Math.min(interval * 2, interval - drift));
-    timeoutId = setTimeout(tick, nextInterval);
-  };
-  
-  timeoutId = setTimeout(tick, interval);
-  
-  return (): void => {
-    clearTimeout(timeoutId);
-  };
 }

@@ -2,7 +2,12 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 /**
  * Regression tests for defects reproducible against the published 1.2.0 build.
  */
-import delay, { DelayErrorCode, addJitter, createBatchScheduler } from '../../src/index';
+import delay, {
+  DelayErrorCode,
+  addJitter,
+  createBatchScheduler,
+  retryDelay,
+} from '../../src/index';
 
 describe('batch scheduler: delays beyond maxBatchSize', () => {
   afterEach(() => {
@@ -52,5 +57,89 @@ describe('delay.random() validates the base duration', () => {
     });
     expect(() => addJitter(-100, 0.1)).toThrow(/negative/);
     expect(addJitter(0, 1)).toBe(0);
+  });
+});
+
+describe('batch scheduler options', () => {
+  it('reject an invalid maxBatchSize or batchWindow', () => {
+    for (const maxBatchSize of [0, 1.5, Number.NaN]) {
+      expect(() => createBatchScheduler({ maxBatchSize })).toThrow(
+        expect.objectContaining({ code: DelayErrorCode.INVALID_OPTIONS })
+      );
+    }
+    for (const batchWindow of [-1, Number.NaN, Infinity]) {
+      expect(() => createBatchScheduler({ batchWindow })).toThrow(
+        expect.objectContaining({ code: DelayErrorCode.INVALID_OPTIONS })
+      );
+    }
+    expect(() => createBatchScheduler({ maxBatchSize: 1, batchWindow: 0 })).not.toThrow();
+  });
+});
+
+describe('retry with an AbortSignal', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('does not call fn when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fn = vi.fn();
+    await expect(
+      retryDelay(fn, { attempts: 3, delay: 10, signal: controller.signal })
+    ).rejects.toMatchObject({ code: DelayErrorCode.CANCELLED });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('stops during the wait between attempts', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const fn = vi.fn(() => {
+      throw new Error('fail');
+    });
+    const result = retryDelay(fn, { attempts: 5, delay: 1000, signal: controller.signal }).catch(
+      (error: { code?: string }) => error.code
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    controller.abort();
+    expect(await result).toBe(DelayErrorCode.CANCELLED);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rejects at once when aborted during an attempt', async () => {
+    const controller = new AbortController();
+    let release!: (value: string) => void;
+    const attempt = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    const result = retryDelay(() => attempt, {
+      attempts: 3,
+      delay: 10,
+      signal: controller.signal,
+    }).catch((error: { code?: string }) => error.code);
+    controller.abort();
+    expect(await result).toBe(DelayErrorCode.CANCELLED);
+    release('late');
+  });
+});
+
+describe('retry delay function results', () => {
+  it('reject NaN, negative and non-finite values with a retry error', async () => {
+    const fail = (): never => {
+      throw new Error('boom');
+    };
+    await expect(retryDelay(fail, { attempts: 3, delay: () => Number.NaN })).rejects.toMatchObject({
+      code: DelayErrorCode.INVALID_TIME,
+      message: expect.stringContaining('Retry delay function returned an invalid delay'),
+    });
+    await expect(retryDelay(fail, { attempts: 3, delay: () => -5 })).rejects.toMatchObject({
+      code: DelayErrorCode.NEGATIVE_DELAY,
+      message: expect.stringContaining('Retry delay function returned a negative delay'),
+    });
+    await expect(retryDelay(fail, { attempts: 3, delay: () => Infinity })).rejects.toMatchObject({
+      message: expect.stringContaining('Retry delay function'),
+    });
   });
 });

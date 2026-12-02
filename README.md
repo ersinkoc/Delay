@@ -178,11 +178,16 @@ await delay.retry(operation, {
   }
 });
 
-// Dynamic delay function
+// Dynamic delay function (must return a finite number >= 0)
 await delay.retry(operation, {
   attempts: 3,
   delay: (attempt) => Math.min(1000 * Math.pow(2, attempt), 10000)
 });
+
+// Cancellable: rejects with a DelayError (code CANCELLED) when aborted,
+// during an attempt or while waiting between attempts
+const controller = new AbortController();
+await delay.retry(operation, { attempts: 5, delay: 1000, signal: controller.signal });
 ```
 
 ### Repeating Delays

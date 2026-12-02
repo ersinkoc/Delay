@@ -10,9 +10,7 @@ vi.mock('../../src/utils/time', () => ({
 
 import {
   createBatchScheduler,
-  preciseDelay,
-  DelayScheduler,
-  createDriftCompensatedTimer
+  preciseDelay
 } from '../../src/core/scheduler';
 import * as delayModule from '../../src/core/delay';
 import * as timeModule from '../../src/utils/time';
@@ -214,103 +212,6 @@ describe('Scheduler', () => {
       await promise;
       
       expect(createBasicDelay).toHaveBeenCalled();
-    });
-  });
-
-  describe('DelayScheduler', () => {
-    it('should schedule delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      const promise = scheduler.schedule(100);
-      
-      await vi.runAllTimersAsync();
-      await promise;
-      
-      expect(createBasicDelay).toHaveBeenCalledWith(100);
-    });
-
-    it('should handle multiple scheduled delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      const promise1 = scheduler.schedule(100);
-      const promise2 = scheduler.schedule(200);
-      
-      await vi.runAllTimersAsync();
-      await Promise.all([promise1, promise2]);
-      
-      expect(createBasicDelay).toHaveBeenCalledWith(100);
-      expect(createBasicDelay).toHaveBeenCalledWith(200);
-    });
-
-    it('should flush pending delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      void scheduler.schedule(100);
-      void scheduler.schedule(200);
-      
-      scheduler.flush();
-      
-      await vi.runAllTimersAsync();
-      
-      expect(createBasicDelay).toHaveBeenCalled();
-    });
-
-    it('should clear all scheduled delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      const promise1 = scheduler.schedule(100);
-      const promise2 = scheduler.schedule(200);
-      
-      scheduler.clear();
-      
-      await expect(promise1).rejects.toThrow('Batch scheduler cleared');
-      await expect(promise2).rejects.toThrow('Batch scheduler cleared');
-    });
-  });
-
-  describe('createDriftCompensatedTimer', () => {
-    it('should compensate for timer drift', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 1000);
-      
-      // Simulate drift
-      vi.advanceTimersByTime(1005);
-      
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      stop();
-    });
-
-    it('should handle stop', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      vi.advanceTimersByTime(50);
-      stop();
-      
-      vi.advanceTimersByTime(100);
-      expect(callback).not.toHaveBeenCalled();
-    });
-
-    it('should execute callback multiple times', () => {
-      getHighResolutionTime.mockImplementation(() => Date.now());
-      
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      // First tick
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      // Second tick
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(2);
-      
-      // Third tick
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(3);
-      
-      stop();
     });
   });
 });

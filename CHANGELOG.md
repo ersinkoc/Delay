@@ -2,7 +2,25 @@
 
 ## [Unreleased]
 
+### Added
+- **`delay.retry()` accepts an `AbortSignal`** (`{ signal }`), with the same behaviour as
+  `delay(ms, { signal })`: an already-aborted signal rejects before the first attempt, and
+  aborting during an attempt or during the wait between attempts rejects right away with a
+  `DelayError` of code `CANCELLED` (the signal's `reason` is in `details.reason`). No further
+  attempts run and no timers are left behind.
+
 ### Fixed
+- **`delay.batch()` accepted options that broke it.** `maxBatchSize: 0` (or `NaN`) never
+  resolved any delay and kept a timer running forever, a fractional `maxBatchSize` was silently
+  truncated, and a negative, `NaN` or infinite `batchWindow` fired after ~1 ms. `maxBatchSize`
+  must now be an integer of at least 1 and `batchWindow` a finite number of at least 0;
+  otherwise `delay.batch()` throws a `DelayError` with code `INVALID_OPTIONS`.
+- **`delay.retry()` with a `delay` function ignored invalid results.** A function returning
+  `NaN` or a negative number retried immediately without any wait, and `Infinity` or a
+  non-number failed with the unrelated `Delay must be a finite number` error. The retry now
+  rejects with `Retry delay function returned an invalid delay for attempt N: …`
+  (`INVALID_TIME`) or `… a negative delay …` (`NEGATIVE_DELAY`); `details` carries the
+  attempt, the returned value and the last error.
 - **`delay.batch()`: delays beyond `maxBatchSize` waited for the whole previous batch.**
   With `maxBatchSize: 1`, `add(1000)` followed by `add(10)` resolved the 10 ms delay
   after ~1 s, because the next batch only started once every delay of the current one
@@ -13,6 +31,12 @@
   (and `addJitter(-5000, j)`) clamped the value to 0 instead of rejecting like
   `delay(-5000)`. A negative base now rejects (throws for `addJitter`) with
   `NEGATIVE_DELAY`, and a non-finite base with `INVALID_TIME`.
+
+### Internal
+- Removed source code that was never reachable through the package entry point
+  (`createDriftCompensatedTimer`, `DelayScheduler`, `createIntervalDelay`, `RepeatManager`,
+  `raceArray`, `createDelayedPromise`, `sequential`, `parallel`) and its tests. The public API
+  is unchanged.
 
 ## [1.2.0] - 2026-12-02
 

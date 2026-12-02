@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import delay from '../../src/index.js';
 import { untilDelay } from '../../src/core/parser.js';
-import { createRepeatDelay, createIntervalDelay } from '../../src/core/repeat.js';
+import { createRepeatDelay } from '../../src/core/repeat.js';
 import { createBatchScheduler } from '../../src/core/scheduler.js';
 import { idle } from '../../src/utils/browser.js';
 import { throttle, debounce } from '../../src/utils/throttle-debounce.js';
@@ -64,37 +64,6 @@ describe('Coverage Edge Cases', () => {
       controller.stop();
       
       global.setTimeout = originalSetTimeout;
-    });
-
-    it('should handle clearInterval with NodeJS.Timeout type', () => {
-      // Test line 96 in repeat.ts
-      const originalSetInterval = global.setInterval;
-      const mockInterval = { [Symbol.toPrimitive]: () => 456 } as any;
-      
-      global.setInterval = vi.fn(() => mockInterval) as any;
-      
-      const fn = vi.fn();
-      const controller = createIntervalDelay(fn, 1000);
-      
-      controller.stop();
-      
-      global.setInterval = originalSetInterval;
-    });
-
-    it('should return correct status from isPaused and isStopped', () => {
-      // Test lines 113-117 in repeat.ts
-      const fn = vi.fn();
-      const controller = createIntervalDelay(fn, 1000);
-      
-      expect(controller.isPaused()).toBe(false);
-      expect(controller.isStopped()).toBe(false);
-      
-      controller.pause();
-      expect(controller.isPaused()).toBe(true);
-      expect(controller.isStopped()).toBe(false);
-      
-      controller.stop();
-      expect(controller.isStopped()).toBe(true);
     });
   });
 

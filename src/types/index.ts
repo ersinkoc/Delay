@@ -37,6 +37,12 @@ export interface RetryOptions {
   maxDelay?: number;
   onRetry?: (error: Error, attempt: number) => void;
   retryIf?: (error: Error) => boolean;
+  /**
+   * Cancels the retry: an already-aborted signal rejects before the first
+   * attempt, and aborting during an attempt or a wait rejects right away with
+   * a `DelayError` of code `CANCELLED` (like `delay(ms, { signal })`).
+   */
+  signal?: AbortSignal;
 }
 
 export interface RepeatOptions {

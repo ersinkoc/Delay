@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   createBatchScheduler,
-  preciseDelay,
-  DelayScheduler,
-  createDriftCompensatedTimer
+  preciseDelay
 } from '../../src/core/scheduler';
 
 describe('Batch Scheduler', () => {
@@ -209,136 +207,6 @@ describe('Batch Scheduler', () => {
       const elapsed = Date.now() - start;
       
       expect(elapsed).toBeLessThan(10);
-    });
-  });
-
-  describe('DelayScheduler', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('should create a delay scheduler instance', () => {
-      const scheduler = new DelayScheduler();
-      expect(scheduler).toBeInstanceOf(DelayScheduler);
-    });
-
-    it('should schedule delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      const promise = scheduler.schedule(100);
-      
-      vi.advanceTimersByTime(16); // Batch window
-      vi.advanceTimersByTime(100); // Delay time
-      
-      await promise;
-    });
-
-    it('should flush pending delays', () => {
-      const scheduler = new DelayScheduler();
-      
-      void scheduler.schedule(100);
-      scheduler.flush(); // Should not throw
-    });
-
-    it('should clear pending delays', async () => {
-      const scheduler = new DelayScheduler();
-      
-      const promise = scheduler.schedule(100);
-      scheduler.clear();
-      
-      await expect(promise).rejects.toThrow('Batch scheduler cleared');
-    });
-  });
-
-  describe('createDriftCompensatedTimer', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('should create a drift compensated timer', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      expect(typeof stop).toBe('function');
-      expect(callback).not.toHaveBeenCalled();
-      
-      // First tick
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      // Second tick
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(2);
-      
-      stop();
-    });
-
-    it('should compensate for drift', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      // Simulate some processing time/drift
-      vi.advanceTimersByTime(100);
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      // Advance by the full interval to trigger next call
-      vi.advanceTimersByTime(100); // Should trigger next call
-      expect(callback).toHaveBeenCalledTimes(2);
-      
-      stop();
-    });
-
-    it('should stop the timer when stop function is called', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      vi.advanceTimersByTime(50);
-      stop();
-      
-      // Should not execute callback after stop
-      vi.advanceTimersByTime(100);
-      expect(callback).not.toHaveBeenCalled();
-    });
-
-    it('should handle multiple stop calls', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 100);
-      
-      stop();
-      stop(); // Should not throw
-    });
-
-    it('should handle zero interval', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 0);
-      
-      vi.advanceTimersByTime(0);
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      stop();
-    });
-
-    it('should ensure minimum interval of 0', () => {
-      const callback = vi.fn();
-      const stop = createDriftCompensatedTimer(callback, 10);
-      
-      // First call
-      vi.advanceTimersByTime(10);
-      expect(callback).toHaveBeenCalledTimes(1);
-      
-      // Even with high drift, should not go negative
-      vi.advanceTimersByTime(10); // Full interval advancement
-      expect(callback).toHaveBeenCalledTimes(2);
-      
-      stop();
     });
   });
 });
