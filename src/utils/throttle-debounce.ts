@@ -1,10 +1,15 @@
 import { type ThrottleOptions, type DebounceOptions } from '../types/index.js';
+import { validateDelay } from './validation.js';
 
 export function throttle<T extends (...args: never[]) => unknown>(
   fn: T,
   ms: number,
   options: ThrottleOptions = {}
 ): T {
+  // A NaN/Infinity wait would re-arm a ~1ms timer forever without ever running the trailing call.
+  // A negative wait keeps meaning 0, as it always has.
+  ms = Math.max(0, ms);
+  validateDelay(ms);
   const { leading = true, trailing = true } = options;
 
   let lastCallTime = 0;
@@ -130,6 +135,8 @@ export function debounce<T extends (...args: never[]) => unknown>(
   ms: number,
   options: DebounceOptions = {}
 ): T & { cancel(): void; flush(): void } {
+  ms = Math.max(0, ms);
+  validateDelay(ms);
   const { leading = false, trailing = true, maxWait } = options;
 
   let lastCallTime = 0;

@@ -1,13 +1,18 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 /**
- * Regression tests for defects reproducible against the published 1.2.0 build.
+ * Regression tests for defects reproducible against the published 1.2.0 build
+ * (and, for the throttle/debounce wait and until/while predicate tests, 1.3.2).
  */
 import delay, {
+  DelayError,
   DelayErrorCode,
   addJitter,
   createBatchScheduler,
+  debounce,
   retryDelay,
+  throttle,
 } from '../../src/index';
+import { promiseState } from '../helpers/promise-state';
 
 describe('batch scheduler: delays beyond maxBatchSize', () => {
   afterEach(() => {
@@ -141,5 +146,62 @@ describe('retry delay function results', () => {
     await expect(retryDelay(fail, { attempts: 3, delay: () => Infinity })).rejects.toMatchObject({
       message: expect.stringContaining('Retry delay function'),
     });
+  });
+});
+
+describe('throttle/debounce wait validation', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('rejects a non-finite wait instead of polling forever; a negative wait means 0', () => {
+    vi.useFakeTimers();
+    const fn = vi.fn();
+    for (const wrap of [throttle, debounce, delay.throttle, delay.debounce]) {
+      for (const ms of [NaN, Infinity, undefined]) {
+        expect(() => wrap(fn, ms as number)).toThrow(
+          expect.objectContaining({ code: DelayErrorCode.INVALID_TIME })
+        );
+      }
+    }
+    expect(vi.getTimerCount()).toBe(0);
+
+    const negative = debounce(fn, -1);
+    negative();
+    vi.advanceTimersByTime(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+    fn.mockClear();
+
+    const debounced = debounce(fn, 0);
+    debounced();
+    vi.advanceTimersByTime(1);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('delay.until()/delay.while() with a promise-returning predicate', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('rejects with INVALID_OPTIONS instead of resolving at once or polling forever', async () => {
+    vi.useFakeTimers();
+    const asyncFalse = (async () => false) as unknown as () => boolean;
+    const asyncTrue = (async () => true) as unknown as () => boolean;
+    const until = delay.until(asyncFalse);
+    const whilst = delay.while(asyncTrue);
+    until.catch(() => {});
+    whilst.catch(() => {});
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(await promiseState(until)).toBe('rejected');
+    expect(await promiseState(whilst)).toBe('rejected');
+    for (const p of [until, whilst]) {
+      const error = await p.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(DelayError);
+      expect((error as DelayError).code).toBe(DelayErrorCode.INVALID_OPTIONS);
+    }
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

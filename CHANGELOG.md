@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+- **`throttle()` and `debounce()` accepted a `NaN`, infinite or missing wait.** The wrapped
+  function then never ran its trailing call (`debounce()` never ran at all) while a ~1 ms timer
+  re-armed itself forever, printing `TimeoutNaNWarning` and keeping a Node.js process alive.
+  A non-finite or non-number wait now throws a `DelayError` with code `INVALID_TIME`, like
+  `delay(ms)`; a negative wait still means 0.
+- **`delay.until()` / `delay.while()` misread an `async` predicate.** A returned promise is
+  always truthy, so `delay.until(async () => …)` resolved at once whatever the condition was,
+  and `delay.while(async () => …)` never resolved. A predicate that returns a promise now
+  rejects with a `DelayError` of code `INVALID_OPTIONS`; synchronous predicates are unchanged.
+
 ## [1.3.2] - 2026-12-03
 
 ### Fixed

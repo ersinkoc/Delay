@@ -196,7 +196,9 @@ await delay.while(() => isLoading);
 ```
 
 `delay.until(() => condition)` waits until a condition becomes true. Both accept
-`signal` and `unref`. A predicate that throws rejects the promise.
+`signal` and `unref`. A predicate that throws rejects the promise. The predicate
+must return a boolean synchronously: one that returns a promise (an `async`
+function) rejects with `INVALID_OPTIONS`.
 
 ## Retry Mechanism
 
@@ -308,7 +310,9 @@ Resolves with the promise's value, but not before `ms` has passed.
 ### `delay.throttle(fn, ms, options?: { leading?: boolean; trailing?: boolean })`
 
 Invokes `fn` at most once per `ms`. With the default `trailing: true`, calls made
-during the wait are coalesced into one trailing call.
+during the wait are coalesced into one trailing call. `ms` must be a finite number,
+otherwise `throttle()` and `debounce()` throw a `DelayError` (`INVALID_TIME`); a
+negative wait counts as 0.
 
 ### `delay.debounce(fn, ms, options?: { leading?: boolean; trailing?: boolean; maxWait?: number })`
 

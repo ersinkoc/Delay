@@ -19,7 +19,7 @@ function untilDelayUnsafe(
   options?: DelayOptions
 ): Promise<void> {
   if (typeof target === 'function') {
-    return conditionalDelay(target, options);
+    return conditionalDelay(target, true, 'delay.until()', options);
   }
 
   if (target instanceof Date) {
@@ -49,11 +49,14 @@ function untilDelayUnsafe(
 }
 
 export function whileDelay(predicate: () => boolean, options?: DelayOptions): Promise<void> {
-  return conditionalDelay(() => !predicate(), options);
+  return conditionalDelay(predicate, false, 'delay.while()', options);
 }
 
+/** Polls `predicate` until it returns `resolveWhen` (truthy for until, falsy for while). */
 async function conditionalDelay(
-  condition: () => boolean,
+  predicate: () => boolean,
+  resolveWhen: boolean,
+  name: string,
   options: DelayOptions = {}
 ): Promise<void> {
   const checkInterval = 50; // Check every 50ms
@@ -91,7 +94,17 @@ async function conditionalDelay(
       }
 
       try {
-        if (condition()) {
+        const value: unknown = predicate();
+        // A promise is always truthy: an async predicate would make until()
+        // resolve at once and while() poll forever, whatever it resolves to.
+        if (typeof (value as { then?: unknown } | null)?.then === 'function') {
+          throw new DelayError(
+            `${name} predicate returned a promise; it must return a boolean synchronously`,
+            DelayErrorCode.INVALID_OPTIONS,
+            { predicate: name }
+          );
+        }
+        if (Boolean(value) === resolveWhen) {
           isSettled = true;
           cleanup();
           resolve();
