@@ -486,4 +486,44 @@ describe('Throttle and Debounce', () => {
       expect(fn).toHaveBeenCalledTimes(2);
     });
   });
+  describe('no timer left behind', () => {
+    it('throttle: cancel() clears a late timer replaced by a new call', () => {
+      vi.setSystemTime(1000);
+      const throttled = throttle(() => {}, 100) as any;
+      throttled();
+      vi.setSystemTime(1150); // the window's timer is late and still pending
+      throttled();
+      throttled.cancel();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('throttle: flush() clears the pending timer', () => {
+      const throttled = throttle(() => {}, 100) as any;
+      throttled();
+      throttled();
+      throttled.flush();
+      throttled.cancel();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('debounce: cancel() clears the timers replaced each time maxWait is crossed', () => {
+      vi.setSystemTime(1000);
+      const debounced = debounce(() => {}, 100, { maxWait: 200 });
+      debounced();
+      vi.setSystemTime(1250); // maxWait crossed while the timer is still pending
+      debounced();
+      vi.setSystemTime(1500);
+      debounced();
+      debounced.cancel();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('debounce: flush() clears the pending timer', () => {
+      const debounced = debounce(() => {}, 100);
+      debounced();
+      debounced.flush();
+      debounced.cancel();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });

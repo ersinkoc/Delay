@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- **`throttle()` and `debounce()` left timers running after `cancel()`.** A call that arrived
+  while the window's timer was late (still pending on a busy thread), a `debounce()` call that
+  crossed `maxWait`, and `flush()` each scheduled a new timer or dropped the pending one without
+  clearing it, so `cancel()` could no longer reach it. Every pending timer is now cleared before
+  it is replaced or dropped.
+
 ## [1.3.1] - 2026-12-02
 
 ### Documentation

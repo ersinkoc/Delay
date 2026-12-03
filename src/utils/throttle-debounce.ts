@@ -65,6 +65,8 @@ export function throttle<T extends (...args: never[]) => unknown>(
   }
 
   function trailingEdge(time: number): ReturnType<T> | undefined {
+    // flush() reaches here with the timer still pending
+    clearTimeout(timerId);
     timerId = undefined;
 
     if (trailing && lastArgs) {
@@ -105,6 +107,8 @@ export function throttle<T extends (...args: never[]) => unknown>(
         return leadingEdge(lastCallTime);
       }
       if (trailing) {
+        // The timer fired late and is still pending: replace it, do not orphan it
+        clearTimeout(timerId);
         timerId = setTimeout(timerExpired, ms);
         return invokeFunc(lastCallTime);
       }
@@ -189,7 +193,11 @@ export function debounce<T extends (...args: never[]) => unknown>(
   }
 
   function trailingEdge(time: number): ReturnType<T> | undefined {
+    // flush() or the maxWait timer reach here with the other timer still pending
+    clearTimeout(timerId);
+    clearTimeout(maxTimerId);
     timerId = undefined;
+    maxTimerId = undefined;
 
     if (trailing && lastArgs) {
       return invokeFunc(time);
@@ -233,6 +241,9 @@ export function debounce<T extends (...args: never[]) => unknown>(
         return leadingEdge(lastCallTime);
       }
       if (maxWait !== undefined) {
+        // Replace both pending timers, do not orphan them
+        clearTimeout(timerId);
+        clearTimeout(maxTimerId);
         timerId = setTimeout(timerExpired, ms);
         // BUG-002 FIX: Calculate remaining maxWait time from last invoke, not full maxWait
         const timeSinceLastInvoke = time - lastInvokeTime;
