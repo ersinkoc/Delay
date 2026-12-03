@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-03
+
 ### Fixed
 - **`throttle()` and `debounce()` left timers running after `cancel()`.** A call that arrived
   while the window's timer was late (still pending on a busy thread), a `debounce()` call that
