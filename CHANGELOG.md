@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Fixed
+- **`delay.idle({ timeout })` rejected at once for a timeout above 2^31 - 1 ms.** The timeout
+  went straight to `setTimeout`, which fires delays above ~24.8 days (`Infinity` included) after
+  ~1 ms, so `idle()` rejected with `TIMEOUT` before the browser ran the idle callback. Long
+  timeouts are now chained like `delay(ms)`, and `timeout: Infinity` never times out.
 - **`throttle()` and `debounce()` accepted a `NaN`, infinite or missing wait.** The wrapped
   function then never ran its trailing call (`debounce()` never ran at all) while a ~1 ms timer
   re-armed itself forever, printing `TimeoutNaNWarning` and keeping a Node.js process alive.

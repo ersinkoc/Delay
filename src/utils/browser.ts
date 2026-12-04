@@ -1,4 +1,5 @@
 import { DelayError, DelayErrorCode } from '../types/index.js';
+import { setLongTimeout, type TimerHandle } from './timer.js';
 
 export function nextFrame(): Promise<number> {
   if (typeof requestAnimationFrame === 'undefined') {
@@ -60,21 +61,21 @@ export function idle(options: IdleRequestOptions = {}): Promise<IdleDeadline> {
 
   return new Promise<IdleDeadline>((resolve, reject) => {
     let isSettled = false;
-    let timeoutId: NodeJS.Timeout | number | undefined;
+    let timeout: TimerHandle | undefined;
 
     const id = requestIdleCallback((deadline) => {
       if (!isSettled) {
         isSettled = true;
-        if (timeoutId !== undefined) {
-          clearTimeout(timeoutId);
-        }
+        timeout?.clear();
         resolve(deadline);
       }
     }, options);
 
     // Optional timeout handling
+    // setLongTimeout: a plain setTimeout fires after ~1 ms for delays above
+    // 2^31 - 1 ms (Infinity included), rejecting at once
     if (options.timeout) {
-      timeoutId = setTimeout(() => {
+      timeout = setLongTimeout(() => {
         if (!isSettled) {
           isSettled = true;
           if (typeof cancelIdleCallback !== 'undefined') {

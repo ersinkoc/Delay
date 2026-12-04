@@ -205,3 +205,44 @@ describe('delay.until()/delay.while() with a promise-returning predicate', () =>
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('delay.idle(): timeout above the timer range', () => {
+  const g = globalThis as Record<string, unknown>;
+
+  afterEach(() => {
+    delete g['requestIdleCallback'];
+    delete g['cancelIdleCallback'];
+    vi.useRealTimers();
+  });
+
+  /** requestIdleCallback that runs the callback after `idleAfter` ms (never when null) */
+  async function idleOutcome(
+    timeout: number,
+    idleAfter: number | null,
+    wait: number
+  ): Promise<string> {
+    vi.useFakeTimers();
+    g['requestIdleCallback'] = (cb: (d: IdleDeadline) => void): unknown =>
+      idleAfter === null
+        ? undefined
+        : setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 10 }), idleAfter);
+    g['cancelIdleCallback'] = (id: ReturnType<typeof setTimeout>): void => clearTimeout(id);
+    let result = 'pending';
+    delay.idle({ timeout }).then(
+      () => (result = 'resolved'),
+      (e: unknown) => (result = `rejected ${(e as DelayError).code}`)
+    );
+    await vi.advanceTimersByTimeAsync(wait);
+    return result;
+  }
+
+  it('does not reject at once for a timeout above 2^31 - 1 ms', async () => {
+    expect(await idleOutcome(30 * 24 * 3600 * 1000, 50, 100)).toBe('resolved');
+  });
+
+  it('still times out after a long finite timeout, and after a short one', async () => {
+    const long = 2147483647 + 1000;
+    expect(await idleOutcome(long, null, long + 1)).toBe(`rejected ${DelayErrorCode.TIMEOUT}`);
+    expect(await idleOutcome(1000, null, 1001)).toBe(`rejected ${DelayErrorCode.TIMEOUT}`);
+  });
+});
