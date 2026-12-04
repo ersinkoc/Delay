@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-04
+
 ### Fixed
 - **`delay.idle({ timeout })` rejected at once for a timeout above 2^31 - 1 ms.** The timeout
   went straight to `setTimeout`, which fires delays above ~24.8 days (`Infinity` included) after
