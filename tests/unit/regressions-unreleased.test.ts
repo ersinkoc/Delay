@@ -246,3 +246,99 @@ describe('delay.idle(): timeout above the timer range', () => {
     expect(await idleOutcome(1000, null, 1001)).toBe(`rejected ${DelayErrorCode.TIMEOUT}`);
   });
 });
+
+describe('async callbacks that reject are not unhandled rejections', () => {
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  async function collectUnhandled(run: () => Promise<void>): Promise<unknown[]> {
+    const unhandled: unknown[] = [];
+    const probe = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', probe);
+    try {
+      await run();
+      await settle();
+    } finally {
+      process.off('unhandledRejection', probe);
+    }
+    return unhandled;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('retry() logs a rejecting async onRetry like a throwing one', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let calls = 0;
+    const unhandled = await collectUnhandled(async () => {
+      const result = await retryDelay(
+        () => {
+          calls++;
+          if (calls === 1) throw new Error('first attempt');
+          return 'done';
+        },
+        {
+          attempts: 2,
+          delay: 0,
+          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async callback is the case under test
+          onRetry: async () => {
+            throw new Error('report failed');
+          },
+        }
+      );
+      expect(result).toBe('done');
+    });
+    expect(unhandled).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Error in retry callback:',
+      expect.objectContaining({ message: 'report failed' })
+    );
+  });
+
+  it('repeat() logs a rejecting async onError like a throwing one', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const unhandled = await collectUnhandled(async () => {
+      let ran!: () => void;
+      const first = new Promise<void>((resolve) => (ran = resolve));
+      const controller = delay.repeat(
+        () => {
+          ran();
+          throw new Error('tick failed');
+        },
+        0,
+        {
+          stopOnError: true,
+          // eslint-disable-next-line @typescript-eslint/no-misused-promises -- an async callback is the case under test
+          onError: async () => {
+            throw new Error('handler failed');
+          },
+        }
+      );
+      await first;
+      await settle();
+      controller.stop();
+    });
+    expect(unhandled).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Error in repeat error handler:',
+      expect.objectContaining({ message: 'handler failed' })
+    );
+  });
+
+  it('until() / while() with a rejecting async predicate reject with INVALID_OPTIONS only', async () => {
+    const unhandled = await collectUnhandled(async () => {
+      const predicate = (async () => {
+        throw new Error('predicate failed');
+      }) as unknown as () => boolean;
+      await expect(delay.until(predicate)).rejects.toMatchObject({
+        code: DelayErrorCode.INVALID_OPTIONS,
+      });
+      await expect(delay.while(predicate)).rejects.toMatchObject({
+        code: DelayErrorCode.INVALID_OPTIONS,
+      });
+    });
+    expect(unhandled).toEqual([]);
+  });
+});

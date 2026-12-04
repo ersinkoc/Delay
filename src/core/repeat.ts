@@ -28,10 +28,15 @@ export function createRepeatDelay<T>(
 
         // Call error handler if provided
         if (onError) {
-          try {
-            onError(err);
-          } catch (handlerError) {
+          const logHandlerError = (handlerError: unknown): void => {
             console.error('Error in repeat error handler:', handlerError);
+          };
+          try {
+            const result: unknown = onError(err);
+            // An async handler that rejects is logged like one that throws
+            if (result instanceof Promise) result.catch(logHandlerError);
+          } catch (handlerError) {
+            logHandlerError(handlerError);
           }
         } else {
           // Default behavior: log to console

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+- **An async `onRetry` / `onError` callback that rejected crashed the process.** `retry()` and
+  `repeat()` log a callback that throws (`Error in retry callback` / `Error in repeat error
+  handler`) and carry on, but a rejected promise from an `async` callback escaped as an
+  unhandled rejection, which terminates Node.js. It is now logged the same way.
+- **`delay.until()` / `delay.while()` with an `async` predicate that rejected crashed the
+  process.** The call rejects with `INVALID_OPTIONS` as documented, but the predicate's own
+  rejected promise was left unhandled. It is now ignored.
+
 ## [1.3.3] - 2026-12-04
 
 ### Fixed

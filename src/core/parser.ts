@@ -98,6 +98,9 @@ async function conditionalDelay(
         // A promise is always truthy: an async predicate would make until()
         // resolve at once and while() poll forever, whatever it resolves to.
         if (typeof (value as { then?: unknown } | null)?.then === 'function') {
+          // The promise is rejected as invalid; its own rejection must not
+          // surface as an unhandled rejection on top of that.
+          Promise.resolve(value).catch(() => undefined);
           throw new DelayError(
             `${name} predicate returned a promise; it must return a boolean synchronously`,
             DelayErrorCode.INVALID_OPTIONS,

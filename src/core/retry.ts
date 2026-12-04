@@ -109,11 +109,16 @@ export async function retryDelay<T>(fn: () => T | Promise<T>, options: RetryOpti
 
       // Call the retry callback if provided
       if (onRetry) {
-        try {
-          onRetry(lastError, attempt);
-        } catch (callbackError) {
+        const logCallbackError = (callbackError: unknown): void => {
           // Don't let callback errors break the retry logic
           console.error('Error in retry callback:', callbackError);
+        };
+        try {
+          const result: unknown = onRetry(lastError, attempt);
+          // An async callback that rejects is logged like one that throws
+          if (result instanceof Promise) result.catch(logCallbackError);
+        } catch (callbackError) {
+          logCallbackError(callbackError);
         }
       }
 
