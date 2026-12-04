@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- **A throttled or debounced function that failed in its timer crashed the process.** When the
+  trailing call ran from the timer, a throw became an uncaught exception and an `async` function
+  that rejected became an unhandled rejection, both of which stop Node.js. Nobody can catch
+  either, so they are now printed with `console.error`. The leading call and `flush()` still
+  throw to their caller.
+
 ## [1.3.4] - 2026-12-04
 
 ### Fixed

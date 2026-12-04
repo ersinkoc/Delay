@@ -1,6 +1,26 @@
 import { type ThrottleOptions, type DebounceOptions } from '../types/index.js';
 import { validateDelay } from './validation.js';
 
+/**
+ * Run the trailing call from a timer. Nobody can catch what it throws (or the
+ * rejection of the promise it returns), so it is printed with `console.error`
+ * instead of becoming an uncaught exception or an unhandled rejection. Calls
+ * made inside the caller's own call (leading edge, flush()) still throw there.
+ */
+function runFromTimer(call: () => unknown): void {
+  const report = (error: unknown): void => {
+    console.error('[@oxog/delay] throttled/debounced function failed:', error);
+  };
+  try {
+    const result = call();
+    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+      (result as PromiseLike<unknown>).then(undefined, report);
+    }
+  } catch (error) {
+    report(error);
+  }
+}
+
 export function throttle<T extends (...args: never[]) => unknown>(
   fn: T,
   ms: number,
@@ -63,7 +83,7 @@ export function throttle<T extends (...args: never[]) => unknown>(
   function timerExpired(): void {
     const time = Date.now();
     if (shouldInvoke(time)) {
-      trailingEdge(time);
+      runFromTimer(() => trailingEdge(time));
     } else {
       timerId = setTimeout(timerExpired, remainingWait(time));
     }
@@ -193,7 +213,7 @@ export function debounce<T extends (...args: never[]) => unknown>(
   function timerExpired(): void {
     const time = Date.now();
     if (shouldInvoke(time)) {
-      trailingEdge(time);
+      runFromTimer(() => trailingEdge(time));
     } else {
       timerId = setTimeout(timerExpired, remainingWait(time));
     }

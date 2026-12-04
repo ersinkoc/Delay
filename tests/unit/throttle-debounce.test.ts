@@ -322,12 +322,19 @@ describe('Throttle and Debounce', () => {
         throw new Error('Function error');
       });
       const debounced = debounce(fn, 100);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       debounced();
 
+      // Run by the timer, where nobody can catch it: printed, not thrown
       expect(() => {
         vi.advanceTimersByTime(100);
-      }).toThrow('Function error');
+      }).not.toThrow();
+      expect(error).toHaveBeenCalledWith(
+        '[@oxog/delay] throttled/debounced function failed:',
+        expect.objectContaining({ message: 'Function error' })
+      );
+      error.mockRestore();
     });
 
     it('should clean up timers properly on cancel', () => {

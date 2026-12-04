@@ -342,3 +342,54 @@ describe('async callbacks that reject are not unhandled rejections', () => {
     expect(unhandled).toEqual([]);
   });
 });
+
+describe('throttle/debounce: a failing call run by the timer is printed', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('a sync throw does not escape from the timer', () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const debounced = debounce(() => {
+      throw new Error('trailing failed');
+    }, 10);
+    const throttled = throttle(
+      () => {
+        throw new Error('trailing failed');
+      },
+      10,
+      { leading: false }
+    );
+
+    debounced();
+    throttled();
+    expect(() => vi.advanceTimersByTime(20)).not.toThrow();
+
+    expect(error).toHaveBeenCalledTimes(2);
+    expect((error.mock.calls[0]?.[1] as Error).message).toBe('trailing failed');
+  });
+
+  it('a rejecting async call gets a rejection handler', async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const debounced = debounce(() => Promise.reject(new Error('async failed')), 10);
+
+    void debounced();
+    vi.advanceTimersByTime(20);
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect((error.mock.calls[0]?.[1] as Error).message).toBe('async failed');
+  });
+
+  it('flush() still throws to its caller', () => {
+    const debounced = debounce(() => {
+      throw new Error('flushed');
+    }, 1000);
+    debounced();
+    expect(() => debounced.flush()).toThrow('flushed');
+  });
+});

@@ -370,6 +370,12 @@ DelayErrorCode.INVALID_OPTIONS  // Invalid options provided
 DelayErrorCode.UNSUPPORTED_ENVIRONMENT  // Feature not supported
 ```
 
+Errors thrown by your callbacks: a throwing `onProgress`, `retryIf` or retry `delay` function
+rejects the call it was given to, and so does the leading or `flush()` call of a throttled or
+debounced function. Where nobody can catch them they are printed with `console.error` and the
+work carries on: `onRetry`, a failing `delay.repeat()` function without `onError` (or a throwing
+`onError`), and a throttled or debounced call run by its timer.
+
 ## Performance Considerations
 
 - **Batch processing**: Use `delay.batch()` for multiple similar delays
