@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-04
+
 ### Fixed
 - **An async `onRetry` / `onError` callback that rejected crashed the process.** `retry()` and
   `repeat()` log a callback that throws (`Error in retry callback` / `Error in repeat error
